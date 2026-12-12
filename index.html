@@ -73,7 +73,9 @@ textarea{min-height:80px}
 <label for="alt">Texte alternatif</label><textarea id="alt" style="min-height:50px"></textarea>
 <div class="acts"><button id="cpAlt">Copier le texte alternatif</button></div>
 </details>
-<label for="grp">Hashtags</label><div style="display:flex;gap:6px"><select id="grp"></select><button id="addTags">Ajouter</button><button id="newGrp">Nouveau groupe</button></div>
+<label for="esp">Espèce</label><div style="display:flex;gap:6px"><select id="esp"></select><button id="newEsp">Ajouter</button></div>
+<label for="genre">Type de photo</label><select id="genre"></select>
+<label for="tagsIG">Hashtags Instagram (5 maximum)</label><div style="display:flex;gap:6px"><input id="tagsIG" type="text"><button id="propose">Proposer</button></div><small id="cnt"></small>
 <label for="st">Statut</label><select id="st"><option>idée</option><option>prête</option><option>publiée</option></select>
 <label for="ph">Photo (miniature)</label><input id="ph" type="file" accept="image/*"><img id="prev" alt="" hidden>
 <div class="acts"><button id="sv" class="main">Enregistrer</button><button id="cp">Copier légende + hashtags</button><button id="del">Supprimer</button><button id="cl">Fermer</button></div>
@@ -104,12 +106,27 @@ function render(){
  $("#todayList").innerHTML=t.length?t.map(p=>`<div class="row">${p.thumb?`<img src="${p.thumb}" alt="">`:""}<div><b>${esc(p.subject||"Sans titre")}</b><br><small>${(p.nets||[]).join(", ")}</small></div>${(p.nets||[]).map(n=>`<button data-cp="${p.id}|${n}">Copier ${n}</button>`).join("")}<button data-ok="${p.id}">Publiée</button></div>`).join(""):"<small>Rien de prévu aujourd’hui. Clique sur un jour pour planifier.</small>";
 }
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function fillGrp(){$("#grp").innerHTML=Object.keys(data.groups).map(g=>`<option>${esc(g)}</option>`).join("")}
+const GENRES={"Oiseaux":["#birdphotography","#birdsofinstagram","#oiseaux","#birdwatching"],"Faune sauvage":["#wildlifephotography","#faunesauvage","#wildlife_perfection"],"Macro":["#macrophotography","#insectphotography","#macro_perfection","#tinyworld"],"Paysage":["#landscapephotography","#paysage","#landscapelovers","#goldenhour"]};
+const GEN=["#naturephotography","#naturelovers","#photographienature","#natureaddict","#photonature"],REG=["#yonne","#bourgogne"];
+const ESP=Object.fromEntries([["Martin-pêcheur","Oiseaux","#martinpêcheur #kingfisher"],["Rouge-gorge","Oiseaux","#rougegorge #europeanrobin"],["Mésange bleue","Oiseaux","#mésangebleue #bluetit"],["Mésange charbonnière","Oiseaux","#mésangecharbonnière #greattit"],["Héron cendré","Oiseaux","#héroncendré #greyheron"],["Aigrette garzette","Oiseaux","#aigrettegarzette #littleegret"],["Cigogne blanche","Oiseaux","#cigogneblanche #whitestork"],["Buse variable","Oiseaux","#busevariable #commonbuzzard"],["Faucon crécerelle","Oiseaux","#fauconcrécerelle #kestrel"],["Milan royal","Oiseaux","#milanroyal #redkite"],["Pic épeiche","Oiseaux","#picépeiche #woodpecker"],["Chouette hulotte","Oiseaux","#chouettehulotte #tawnyowl"],["Huppe fasciée","Oiseaux","#huppefasciée #hoopoe"],["Geai des chênes","Oiseaux","#geaideschênes #eurasianjay"],["Pinson des arbres","Oiseaux","#pinsondesarbres #chaffinch"],["Chevreuil","Faune sauvage","#chevreuil #roedeer"],["Cerf élaphe","Faune sauvage","#cerfélaphe #reddeer"],["Renard roux","Faune sauvage","#renardroux #redfox"],["Écureuil roux","Faune sauvage","#écureuilroux #redsquirrel"],["Sanglier","Faune sauvage","#sanglier #wildboar"],["Lièvre d’Europe","Faune sauvage","#lièvre #europeanhare"],["Blaireau","Faune sauvage","#blaireau #badger"],["Grenouille verte","Faune sauvage","#grenouille #frogphotography"],["Libellule","Macro","#libellule #dragonfly"],["Papillon","Macro","#papillon #butterflyphotography"],["Abeille","Macro","#abeille #beemacro"],["Araignée","Macro","#araignée #spiderphotography"],["Coccinelle","Macro","#coccinelle #ladybug"],["Collembole","Macro","#collembole #springtail"]].map(([n,g,t])=>[n,[g,t]]));
+function fillEsp(){data.especes=data.especes||structuredClone(ESP);
+ $("#esp").innerHTML='<option value="">(aucune)</option>'+Object.keys(data.especes).sort((a,b)=>a.localeCompare(b,"fr")).map(n=>`<option>${esc(n)}</option>`).join("");
+ if(!$("#genre").options.length)$("#genre").innerHTML=Object.keys(GENRES).map(g=>`<option>${g}</option>`).join("")}
+const pick=(a,n)=>[...a].sort(()=>Math.random()-.5).slice(0,n);
+const count=()=>{const n=$("#tagsIG").value.split(/\s+/).filter(Boolean).length;$("#cnt").textContent=n+"/5 hashtags"+(n>5?" : Instagram n’en accepte plus que 5.":"")};
+function proposeTags(){
+ const e=(data.especes[$("#esp").value]||["",""])[1].split(/\s+/).filter(Boolean),g=GENRES[$("#genre").value]||[];
+ let t=[...new Set([...e.slice(0,2),...pick(g,1),...pick(GEN,e.length?1:2),...pick(REG,1)])];
+ t=[...t,...pick([...GEN,...g].filter(x=>!t.includes(x)),5-t.length)].slice(0,5);
+ $("#tagsIG").value=t.join(" ");count()}
+$("#propose").onclick=proposeTags;$("#tagsIG").oninput=count;
+$("#esp").onchange=()=>{const e=data.especes[$("#esp").value];if(e)$("#genre").value=e[0]};
+$("#newEsp").onclick=()=>{const n=prompt("Nom de l’espèce (ex. Hibou moyen-duc)");if(!n)return;const t=prompt("Hashtags de l’espèce, 2 conseillés (ex. #hibou #owl)");if(!t)return;data.especes[n]=[$("#genre").value,t.trim()];save();fillEsp();$("#esp").value=n};
 function openDlg(id,date){
  editId=id;const p=data.posts.find(x=>x.id===id)||{date:date||ymd(new Date()),nets:["I"],status:"idée"};
- thumb=p.thumb||"";fillGrp();
+ thumb=p.thumb||"";fillEsp();
  $("#dt").textContent=id?"Modifier la publication":"Nouvelle publication";
- $("#d").value=p.date;$("#sub").value=p.subject||"";$("#cap").value=(p.caption||"")+(p.tags?"\n\n"+p.tags:"");$("#st").value=p.status;["mood","story","tI","tF","tFl","alt"].forEach(k=>$("#"+k).value=p[k]||"");$("#tone").value=p.tone||"naturel";$("#ai").open=!!(p.tI||p.story);$("#aiMsg").textContent="";
+ $("#d").value=p.date;$("#sub").value=p.subject||"";$("#cap").value=(p.caption||"")+(p.tags?"\n\n"+p.tags:"");$("#st").value=p.status;["mood","story","tI","tF","tFl","alt","tagsIG","esp","genre"].forEach(k=>$("#"+k).value=p[k]||"");if(!$("#genre").value)$("#genre").value="Oiseaux";count();$("#tone").value=p.tone||"naturel";$("#ai").open=!!(p.tI||p.story);$("#aiMsg").textContent="";
  document.querySelectorAll("#nets input").forEach(c=>c.checked=(p.nets||[]).includes(c.value));
  $("#prev").hidden=!thumb;$("#prev").src=thumb;$("#ph").value="";$("#del").hidden=!id;$("#dlg").showModal();
 }
@@ -119,20 +136,18 @@ $("#add").onclick=()=>openDlg();
 $("#pm").onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};
 $("#nm").onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
 $("#cl").onclick=()=>$("#dlg").close();
-$("#addTags").onclick=()=>{const t=data.groups[$("#grp").value]||"";$("#cap").value=($("#cap").value.trim()+"\n"+t).trim()};
-$("#newGrp").onclick=()=>{const n=prompt("Nom du groupe (ex. Rapaces)");if(!n)return;const t=prompt("Hashtags du groupe");if(t){data.groups[n]=t;save();fillGrp();$("#grp").value=n}};
 $("#ph").onchange=async e=>{const f=e.target.files[0];if(!f)return;thumb=await mk(f);$("#prev").src=thumb;$("#prev").hidden=false};
 function mk(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,240/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);r(c.toDataURL("image/jpeg",.7))};i.src=URL.createObjectURL(f)})}
-function aiPrompt(){return `Tu es un photographe nature français qui rédige ses publications. Photo : ${$("#sub").value.trim()||"photo nature"}. Ambiance : ${$("#mood").value.trim()||"non précisée"}. Histoire : ${$("#story").value.trim()||"non précisée"}. Ton : ${$("#tone").value}.
+function aiPrompt(){return `Tu es un photographe nature français qui rédige ses publications. Photo : ${$("#sub").value.trim()||"photo nature"}. Espèce : ${$("#esp").value||"non précisée"}. Ambiance : ${$("#mood").value.trim()||"non précisée"}. Histoire : ${$("#story").value.trim()||"non précisée"}. Ton : ${$("#tone").value}.
 Rédige trois textes différents, sans répéter les mêmes phrases d’un réseau à l’autre :
-- instagram : légende courte et poétique (3 à 5 lignes), puis 8 à 12 hashtags adaptés au sujet ;
-- facebook : texte qui raconte l’histoire de la prise de vue (5 à 8 lignes), 3 hashtags au maximum ;
+- instagram : légende courte et poétique (3 à 5 lignes), sans hashtag (l’application les ajoute) ;
+- facebook : texte qui raconte l’histoire de la prise de vue (5 à 8 lignes), sans hashtag ;
 - flickr : description plus photographique (sujet, lumière, conditions), 3 à 5 lignes, puis 5 mots-clés ;
 - alt : texte alternatif factuel décrivant l’image, moins de 120 caractères.
 N’utilise que les faits donnés ci-dessus : n’invente ni lieu, ni réglage, ni date, ni anecdote.
 Réponds uniquement avec un JSON : {"instagram":"","facebook":"","flickr":"","alt":""}`}
 function aiFill(raw){const j=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
- $("#tI").value=String(j.instagram||"");$("#tF").value=String(j.facebook||"");$("#tFl").value=String(j.flickr||"");$("#alt").value=String(j.alt||"");$("#ai").open=true}
+ const nt=x=>String(x||"").replace(/\s*#\S+/g,"").trim();$("#tI").value=nt(j.instagram);$("#tF").value=nt(j.facebook);$("#tFl").value=String(j.flickr||"");$("#alt").value=String(j.alt||"");$("#ai").open=true}
 $("#gen").onclick=async()=>{const B="http://localhost:1234/v1",m=$("#aiMsg");m.textContent="Rédaction en cours…";
  try{const id=(await(await fetch(B+"/models")).json()).data[0].id;
   const r=await(await fetch(B+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:id,temperature:.8,messages:[{role:"user",content:aiPrompt()}]})})).json();
@@ -143,7 +158,7 @@ $("#pasteAns").onclick=async()=>{try{aiFill(await navigator.clipboard.readText()
 $("#cpAlt").onclick=()=>copy($("#alt").value);
 $("#sv").onclick=()=>{
  const nets=[...document.querySelectorAll("#nets input:checked")].map(c=>c.value);
- const p={id:editId||String(Date.now()),date:$("#d").value,nets,subject:$("#sub").value.trim(),caption:$("#cap").value.trim(),tags:"",status:$("#st").value,thumb,tone:$("#tone").value};["mood","story","tI","tF","tFl","alt"].forEach(k=>p[k]=$("#"+k).value.trim());
+ const p={id:editId||String(Date.now()),date:$("#d").value,nets,subject:$("#sub").value.trim(),caption:$("#cap").value.trim(),tags:"",status:$("#st").value,thumb,tone:$("#tone").value};["mood","story","tI","tF","tFl","alt","tagsIG","esp","genre"].forEach(k=>p[k]=$("#"+k).value.trim());
  if(!p.date)return alert("Choisis une date.");
  data.posts=data.posts.filter(x=>x.id!==p.id).concat(p);save();$("#dlg").close();render();
 };
@@ -152,7 +167,7 @@ $("#cp").onclick=()=>copy($("#cap").value);
 function copy(t){navigator.clipboard.writeText(t).then(()=>alert("Texte copié."),()=>alert("Copie impossible : sélectionne le texte à la main."))}
 $("#todayList").onclick=e=>{
  const c=e.target.dataset.cp,o=e.target.dataset.ok;
- if(c){const[i,n]=c.split("|"),p=data.posts.find(x=>x.id===i);copy(p["t"+n]||txt(p))}
+ if(c){const[i,n]=c.split("|"),p=data.posts.find(x=>x.id===i);copy(n==="I"?((p.tI||p.caption||"")+(p.tagsIG?"\n\n"+p.tagsIG:"")):(p["t"+n]||txt(p)))}
  if(o){data.posts.find(x=>x.id===o).status="publiée";save();render()}
 };
 $("#exp").onclick=()=>dl("planning-photo-"+ymd(new Date())+".json",JSON.stringify(data),"application/json");
