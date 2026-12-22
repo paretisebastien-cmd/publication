@@ -1,4 +1,4 @@
-const C="planning-photo-v8",F=["./","index.html","manifest.json"];
+const C="planning-photo-v9",F=["./","index.html","manifest.json"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{

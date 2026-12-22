@@ -81,6 +81,7 @@ textarea{min-height:80px}
 <div class="acts"><button id="cpAlt">Copier le texte alternatif</button></div>
 </details>
 <label for="genre">Type de photo</label><select id="genre"></select>
+<label for="sgrp">Sous-catégorie</label><select id="sgrp"></select>
 <label for="esp">Espèce</label><div style="display:flex;gap:6px"><select id="esp"></select><button id="newEsp">Ajouter</button></div>
 <label for="tagsIG">Hashtags Instagram (5 maximum)</label><div style="display:flex;gap:6px"><input id="tagsIG" type="text"><button id="propose">Proposer</button></div><small id="cnt"></small>
 <label for="st">Statut</label><select id="st"><option>idée</option><option>prête</option><option>publiée</option></select>
@@ -115,29 +116,71 @@ function render(){
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const GENRES={"Oiseaux":["#birdphotography","#birdsofinstagram","#oiseaux","#birdwatching"],"Faune sauvage":["#wildlifephotography","#faunesauvage","#wildlife_perfection"],"Macro":["#macrophotography","#insectphotography","#macro_perfection","#tinyworld"],"Paysage":["#landscapephotography","#paysage","#landscapelovers","#goldenhour"]};
 const GEN=["#naturephotography","#naturelovers","#photographienature","#natureaddict","#photonature"],REG=["#yonne","#bourgogne"];
-const ESP=Object.fromEntries([["Martin-pêcheur","Oiseaux","#martinpêcheur #kingfisher"],["Rouge-gorge","Oiseaux","#rougegorge #europeanrobin"],["Mésange bleue","Oiseaux","#mésangebleue #bluetit"],["Mésange charbonnière","Oiseaux","#mésangecharbonnière #greattit"],["Héron cendré","Oiseaux","#héroncendré #greyheron"],["Aigrette garzette","Oiseaux","#aigrettegarzette #littleegret"],["Cigogne blanche","Oiseaux","#cigogneblanche #whitestork"],["Buse variable","Oiseaux","#busevariable #commonbuzzard"],["Faucon crécerelle","Oiseaux","#fauconcrécerelle #kestrel"],["Milan royal","Oiseaux","#milanroyal #redkite"],["Pic épeiche","Oiseaux","#picépeiche #woodpecker"],["Chouette hulotte","Oiseaux","#chouettehulotte #tawnyowl"],["Huppe fasciée","Oiseaux","#huppefasciée #hoopoe"],["Geai des chênes","Oiseaux","#geaideschênes #eurasianjay"],["Pinson des arbres","Oiseaux","#pinsondesarbres #chaffinch"],["Chevreuil","Faune sauvage","#chevreuil #roedeer"],["Cerf élaphe","Faune sauvage","#cerfélaphe #reddeer"],["Renard roux","Faune sauvage","#renardroux #redfox"],["Écureuil roux","Faune sauvage","#écureuilroux #redsquirrel"],["Sanglier","Faune sauvage","#sanglier #wildboar"],["Lièvre d’Europe","Faune sauvage","#lièvre #europeanhare"],["Blaireau","Faune sauvage","#blaireau #badger"],["Grenouille verte","Faune sauvage","#grenouille #frogphotography"],["Libellule","Macro","#libellule #dragonfly"],["Papillon","Macro","#papillon #butterflyphotography"],["Abeille","Macro","#abeille #beemacro"],["Araignée","Macro","#araignée #spiderphotography"],["Coccinelle","Macro","#coccinelle #ladybug"],["Collembole","Macro","#collembole #springtail"]].map(([n,g,t])=>[n,[g,t]]));
-function fillEsp(){data.especes=data.especes||structuredClone(ESP);
- if(!$("#genre").options.length)$("#genre").innerHTML=Object.keys(GENRES).map(g=>`<option>${g}</option>`).join("");
- fillEspList()}
-function fillEspList(sel){const g=$("#genre").value;
- $("#esp").innerHTML='<option value="">(aucune espèce)</option>'+Object.keys(data.especes).filter(n=>data.especes[n][0]===g).sort((a,b)=>a.localeCompare(b,"fr")).map(n=>`<option>${esc(n)}</option>`).join("");
+const BANK={
+"Oiseaux":{
+"Rapaces diurnes":"Buse variable|buzzard;Faucon crécerelle|kestrel;Faucon pèlerin|peregrine;Épervier|sparrowhawk;Milan royal|redkite;Milan noir|blackkite;Bondrée apivore|honeybuzzard;Busard des roseaux|harrier;Aigle royal|goldeneagle;Balbuzard pêcheur|osprey;Vautour fauve|vulture;Gypaète barbu|beardedvulture;Circaète Jean-le-Blanc|snakeeagle",
+"Rapaces nocturnes":"Chouette hulotte|tawnyowl;Chouette effraie|barnowl;Chevêche|littleowl;Hibou moyen-duc|longearedowl;Hibou des marais|shortearedowl;Grand-duc|eagleowl;Petit-duc scops|scopsowl",
+"Hérons, cigognes et grues":"Héron cendré|greyheron;Aigrette garzette|littleegret;Grande aigrette|greategret;Héron garde-bœufs|cattleegret;Héron pourpré|purpleheron;Butor étoilé|bittern;Bihoreau gris|nightheron;Cigogne blanche|whitestork;Cigogne noire|blackstork;Spatule blanche|spoonbill;Ibis falcinelle|glossyibis;Flamant rose|flamingo;Grue cendrée|crane",
+"Canards, oies et cygnes":"Cygne tuberculé|muteswan;Oie cendrée|greylaggoose;Bernache du Canada|canadagoose;Canard colvert|mallard;Canard chipeau|gadwall;Canard souchet|shoveler;Canard pilet|pintail;Sarcelle d'hiver|teal;Fuligule morillon|tuftedduck;Fuligule milouin|pochard;Harle bièvre|goosander;Tadorne de Belon|shelduck;Ouette d'Égypte|egyptiangoose",
+"Grèbes, foulques et cormorans":"Grèbe huppé|greatcrestedgrebe;Grèbe castagneux|littlegrebe;Foulque macroule|coot;Gallinule poule-d'eau|moorhen;Râle d'eau|waterrail;Grand cormoran|cormorant",
+"Limicoles":"Vanneau huppé|lapwing;Chevalier gambette|redshank;Chevalier guignette|sandpiper;Bécasseau variable|dunlin;Huîtrier pie|oystercatcher;Avocette élégante|avocet;Échasse blanche|stilt;Courlis cendré|curlew;Barge à queue noire|godwit;Bécassine des marais|snipe;Bécasse des bois|woodcock;Pluvier doré|goldenplover;Grand gravelot|ringedplover;Tournepierre à collier|turnstone",
+"Mouettes et oiseaux marins":"Goéland argenté|herringgull;Goéland leucophée|gull;Mouette rieuse|blackheadedgull;Mouette tridactyle|kittiwake;Sterne pierregarin|commontern;Sterne caugek|sandwichtern;Fou de Bassan|gannet;Macareux moine|puffin;Guillemot de Troïl|guillemot;Pingouin torda|razorbill;Fulmar boréal|fulmar",
+"Pigeons et tourterelles":"Pigeon ramier|woodpigeon;Pigeon biset|feralpigeon;Tourterelle turque|collareddove;Tourterelle des bois|turtledove",
+"Martin-pêcheur, huppe et guêpier":"Martin-pêcheur|kingfisher;Huppe fasciée|hoopoe;Guêpier|beeeater;Rollier|roller;Coucou gris|cuckoo",
+"Pics":"Pic épeiche|woodpecker;Pic vert|greenwoodpecker;Pic noir|blackwoodpecker;Pic mar|woodpecker;Pic épeichette|woodpecker;Torcol fourmilier|wryneck",
+"Mésanges et petits forestiers":"Mésange bleue|bluetit;Mésange charbonnière|greattit;Mésange noire|coaltit;Mésange huppée|crestedtit;Mésange nonnette|marshtit;Mésange à longue queue|longtailedtit;Sittelle torchepot|nuthatch;Grimpereau des jardins|treecreeper;Roitelet huppé|goldcrest;Roitelet à triple bandeau|firecrest;Troglodyte mignon|wren;Accenteur mouchet|dunnock",
+"Rouge-gorge, merles et grives":"Rouge-gorge|robin;Rossignol philomèle|nightingale;Gorgebleue à miroir|bluethroat;Rougequeue noir|redstart;Rougequeue à front blanc|redstart;Tarier pâtre|stonechat;Tarier des prés|whinchat;Traquet motteux|wheatear;Merle noir|blackbird;Grive musicienne|songthrush;Grive draine|mistlethrush;Grive litorne|fieldfare;Grive mauvis|redwing;Merle à plastron|ringouzel;Cincle plongeur|dipper",
+"Fauvettes, pouillots et gobemouches":"Fauvette à tête noire|blackcap;Fauvette grisette|whitethroat;Fauvette des jardins|gardenwarbler;Pouillot véloce|chiffchaff;Pouillot fitis|willowwarbler;Hypolaïs polyglotte|warbler;Rousserolle effarvatte|reedwarbler;Phragmite des joncs|sedgewarbler;Bouscarle de Cetti|cettiswarbler;Gobemouche gris|flycatcher;Gobemouche noir|flycatcher",
+"Pinsons, moineaux et bruants":"Pinson des arbres|chaffinch;Pinson du Nord|brambling;Verdier|greenfinch;Chardonneret|goldfinch;Tarin des aulnes|siskin;Linotte mélodieuse|linnet;Serin cini|serin;Bouvreuil pivoine|bullfinch;Grosbec casse-noyaux|hawfinch;Bec-croisé des sapins|crossbill;Moineau domestique|housesparrow;Moineau friquet|treesparrow;Bruant jaune|yellowhammer;Bruant des roseaux|reedbunting;Bruant zizi|cirlbunting;Bruant proyer|cornbunting",
+"Corvidés":"Corneille noire|crow;Corbeau freux|rook;Choucas des tours|jackdaw;Pie bavarde|magpie;Geai des chênes|jay;Grand corbeau|raven;Chocard à bec jaune|alpinechough;Crave à bec rouge|chough;Cassenoix moucheté|nutcracker",
+"Hirondelles, martinets, alouettes et bergeronnettes":"Hirondelle rustique|swallow;Hirondelle de fenêtre|housemartin;Hirondelle de rivage|sandmartin;Martinet noir|swift;Alouette des champs|skylark;Alouette lulu|woodlark;Pipit farlouse|meadowpipit;Bergeronnette grise|whitewagtail;Bergeronnette printanière|yellowwagtail;Bergeronnette des ruisseaux|greywagtail",
+"Autres passereaux":"Étourneau sansonnet|starling;Loriot d'Europe|oriole;Pie-grièche écorcheur|shrike;Tichodrome échelette|wallcreeper",
+"Gallinacés":"Perdrix grise|partridge;Perdrix rouge|redleggedpartridge;Faisan de Colchide|pheasant;Caille des blés|quail;Tétras lyre|blackgrouse;Grand tétras|capercaillie;Lagopède alpin|ptarmigan"},
+"Faune sauvage":{
+"Grands mammifères":"Chevreuil|roedeer;Cerf élaphe|reddeer;Sanglier|wildboar;Chamois|chamois;Bouquetin des Alpes|ibex;Loup gris|wolf;Lynx boréal|lynx",
+"Petits et moyens mammifères":"Renard roux|redfox;Écureuil roux|redsquirrel;Lièvre d'Europe|hare;Lapin de garenne|wildrabbit;Blaireau|badger;Hérisson|hedgehog;Martre|pinemarten;Hermine|stoat;Belette|weasel;Putois|polecat;Loutre d'Europe|otter;Castor d'Europe|beaver;Marmotte|marmot;Chauve-souris|bat;Campagnol|vole;Musaraigne|shrew"},
+"Macro":{
+"Papillons de jour":"Paon-du-jour|peacockbutterfly;Vulcain|redadmiral;Belle-dame|paintedlady;Petite tortue|smalltortoiseshell;Citron|brimstone;Aurore|orangetip;Machaon|swallowtail;Flambé|scarceswallowtail;Azuré commun|commonblue;Cuivré commun|smallcopper;Myrtil|meadowbrown;Tircis|speckledwood;Demi-deuil|marbledwhite;Piéride du chou|cabbagewhite;Robert-le-diable|commabutterfly;Carte géographique|mapbutterfly;Mégère|wallbrown;Hespérie|skipper;Grand nacré|fritillary",
+"Papillons de nuit et chenilles":"Moro-sphinx|hummingbirdhawkmoth;Grand paon de nuit|emperormoth;Écaille chinée|jerseytiger;Sphinx du tilleul|limehawkmoth;Zygène|burnetmoth;Papillon de nuit|moth;Chenille|caterpillar",
+"Libellules et demoiselles":"Libellule déprimée|broadbodiedchaser;Libellule à quatre taches|chaser;Orthétrum réticulé|skimmer;Sympétrum sanguin|darter;Anax empereur|emperordragonfly;Aeschne bleue|hawker;Gomphe|clubtail;Caloptéryx éclatant|calopteryx;Agrion élégant|damselfly;Agrion porte-coupe|bluedamselfly;Naïade aux yeux rouges|redeyeddamselfly;Leste vert|emeralddamselfly",
+"Abeilles, bourdons et guêpes":"Abeille domestique|honeybee;Bourdon terrestre|bumblebee;Xylocope|carpenterbee;Osmie|masonbee;Andrène|miningbee;Halicte|sweatbee;Mégachile|leafcutterbee;Guêpe commune|wasp;Frelon européen|hornet;Polistes|paperwasp;Ammophile|sandwasp;Chrysis|cuckoowasp",
+"Coléoptères":"Coccinelle à sept points|ladybug;Coccinelle asiatique|harlequinladybird;Cétoine dorée|rosechafer;Lucane cerf-volant|stagbeetle;Hanneton|cockchafer;Carabe|groundbeetle;Capricorne|longhornbeetle;Cantharide|soldierbeetle;Chrysomèle|leafbeetle;Charançon|weevil;Méloé|oilbeetle;Taupin|clickbeetle;Bupreste|jewelbeetle;Cardinal|cardinalbeetle",
+"Punaises, cigales et pucerons":"Punaise verte|shieldbug;Punaise arlequin|harlequinbug;Gendarme|firebug;Cigale|cicada;Cercope|froghopper;Cicadelle|leafhopper;Puceron|aphid;Gerris|pondskater",
+"Mouches et syrphes":"Syrphe ceinturé|hoverfly;Éristale|dronefly;Mouche|fly;Tipule|craneFly;Taon|horsefly;Asile|robberfly;Bombyle|beefly;Moustique|mosquito",
+"Sauterelles, criquets et mantes":"Grande sauterelle verte|bushcricket;Decticelle|bushcricket;Éphippigère|bushcricket;Conocéphale|conehead;Criquet|grasshopper;Œdipode|grasshopper;Grillon|cricket;Courtilière|molecricket;Mante religieuse|prayingmantis",
+"Fourmis et autres insectes":"Fourmi|ant;Fourmi rousse|woodant;Perce-oreille|earwig;Éphémère|mayfly;Chrysope|lacewing;Fourmilion|antlion;Panorpe|scorpionfly;Tenthrède|sawfly",
+"Araignées et arachnides":"Épeire diadème|orbweaver;Argiope frelon|waspspider;Araignée-crabe|crabspider;Saltique|jumpingspider;Araignée-loup|wolfspider;Pisaure admirable|nurseryweb;Tégénaire|housespider;Pholque|cellarspider;Opilion|harvestman",
+"Faune du sol et mollusques":"Collembole|springtail;Cloporte|woodlouse;Mille-pattes|millipede;Scolopendre|centipede;Acarien|mite;Escargot de Bourgogne|burgundysnail;Escargot petit-gris|gardensnail;Escargot des bois|grovesnail;Limace|slug;Ver de terre|earthworm",
+"Reptiles et amphibiens":"Lézard des murailles|walllizard;Lézard vert|greenlizard;Orvet|slowworm;Couleuvre helvétique|grasssnake;Vipère aspic|viper;Grenouille verte|frog;Grenouille rousse|commonfrog;Rainette verte|treefrog;Crapaud commun|toad;Crapaud calamite|natterjack;Triton palmé|newt;Salamandre tachetée|firesalamander;Alyte accoucheur|midwifetoad",
+"Fleurs":"Coquelicot|poppy;Bleuet|cornflower;Pâquerette|daisy;Pissenlit|dandelion;Orchidée sauvage|wildorchid;Digitale pourpre|foxglove;Marguerite|oxeyedaisy;Primevère|primrose;Anémone des bois|anemone;Muguet|lilyofthevalley;Perce-neige|snowdrop;Lavande|lavender;Rose|rose;Chardon|thistle;Trèfle|clover;Ail des ours|wildgarlic;Jonquille|daffodil;Bruyère|heather",
+"Champignons":"Amanite tue-mouches|amanitamuscaria;Cèpe de Bordeaux|porcini;Girolle|chanterelle;Coprin|inkcap;Mycène|mycena;Clavaire|coralfungus;Trémelle|jellyfungus;Pézize|cupfungus;Russule|russula;Bolet|bolete;Polypore|bracketfungus;Lépiote élevée|parasolmushroom;Vesse-de-loup|puffball;Hygrophore|waxcap",
+"Mousses, lichens et fougères":"Mousse|moss;Lichen|lichen;Fougère|fern;Prêle|horsetail",
+"Feuilles, graines et bourgeons":"Bourgeon|bud;Feuille|leaf;Feuilles d'automne|autumnleaves;Graminées|grass;Graines et aigrettes|seeds;Baies|berries",
+"Eau, givre et lumière":"Gouttes de rosée|dewdrops;Gouttes d'eau|waterdrops;Givre|frost;Glace|ice;Flocons de neige|snowflakes;Toile d'araignée|spiderweb;Bokeh|bokeh"}};
+const norm=x=>x.toLowerCase().replace(/[\s'’\-.]/g,"");
+function allEsp(){const o={};for(const g in BANK)for(const sg in BANK[g])BANK[g][sg].split(";").forEach(x=>{const[n,e]=x.split("|");o[n]=[g,"#"+norm(n)+" #"+e,sg]});return{...o,...(data.custom||{})}}
+function fillEsp(){if(!$("#genre").options.length)$("#genre").innerHTML=Object.keys(GENRES).map(g=>`<option>${g}</option>`).join("");fillSgrp()}
+function fillSgrp(sg,sel){const g=$("#genre").value,gs=[...new Set(Object.values(allEsp()).filter(v=>v[0]===g).map(v=>v[2]))];
+ $("#sgrp").innerHTML=gs.map(x=>`<option>${esc(x)}</option>`).join("")||'<option value="">(aucune)</option>';
+ if(sg&&gs.includes(sg))$("#sgrp").value=sg;fillEspList(sel)}
+function fillEspList(sel){const g=$("#genre").value,sg=$("#sgrp").value,E=allEsp();
+ $("#esp").innerHTML='<option value="">(aucune espèce)</option>'+Object.keys(E).filter(n=>E[n][0]===g&&E[n][2]===sg).sort((a,b)=>a.localeCompare(b,"fr")).map(n=>`<option>${esc(n)}</option>`).join("");
  if(sel)$("#esp").value=sel}
-$("#genre").onchange=()=>fillEspList();
+$("#genre").onchange=()=>fillSgrp();$("#sgrp").onchange=()=>fillEspList();
 const pick=(a,n)=>[...a].sort(()=>Math.random()-.5).slice(0,n);
 const count=()=>{const n=$("#tagsIG").value.split(/\s+/).filter(Boolean).length;$("#cnt").textContent=n+"/5 hashtags"+(n>5?" : Instagram n’en accepte plus que 5.":"")};
 function proposeTags(){
- const e=(data.especes[$("#esp").value]||["",""])[1].split(/\s+/).filter(Boolean),g=GENRES[$("#genre").value]||[];
+ const e=(allEsp()[$("#esp").value]||["",""])[1].split(/\s+/).filter(Boolean),g=GENRES[$("#genre").value]||[];
  let t=[...new Set([...e.slice(0,2),...pick(g,1),...pick(GEN,e.length?1:2),...pick(REG,1)])];
  t=[...t,...pick([...GEN,...g].filter(x=>!t.includes(x)),5-t.length)].slice(0,5);
  $("#tagsIG").value=t.join(" ");count()}
 $("#propose").onclick=proposeTags;$("#tagsIG").oninput=count;
-$("#esp").onchange=()=>{const e=data.especes[$("#esp").value];if(e)$("#genre").value=e[0]};
-$("#newEsp").onclick=()=>{const n=prompt("Nom de l’espèce (ex. Hibou moyen-duc)");if(!n)return;const t=prompt("Hashtags de l’espèce, 2 conseillés (ex. #hibou #owl)");if(!t)return;data.especes[n]=[$("#genre").value,t.trim()];save();fillEsp();$("#esp").value=n};
+$("#newEsp").onclick=()=>{const n=prompt("Nom de l’espèce (ex. Hibou moyen-duc)");if(!n)return;const t=prompt("Hashtags de l’espèce, 2 conseillés (ex. #hibou #owl)");if(!t)return;const sg=$("#sgrp").value||"Autres";data.custom=data.custom||{};data.custom[n]=[$("#genre").value,t.trim(),sg];save();fillSgrp(sg,n)};
 function openDlg(id,date){
  editId=id;const p=data.posts.find(x=>x.id===id)||{date:date||ymd(new Date()),nets:["I"],status:"idée"};
  thumb=p.thumb||"";aiImg="";fillEsp();
  $("#dt").textContent=id?"Modifier la publication":"Nouvelle publication";
- $("#d").value=p.date;$("#sub").value=p.subject||"";$("#cap").value=(p.caption||"")+(p.tags?"\n\n"+p.tags:"");$("#st").value=p.status;["mood","story","tI","tF","tFl","alt","tagsIG","titre"].forEach(k=>$("#"+k).value=p[k]||"");$("#genre").value=p.genre||"Oiseaux";fillEspList(p.esp||"");$("#titres").innerHTML="";count();$("#tone").value=p.tone||"naturel";$("#ai").open=!!(p.tI||p.story);$("#aiMsg").textContent="";
+ $("#d").value=p.date;$("#sub").value=p.subject||"";$("#cap").value=(p.caption||"")+(p.tags?"\n\n"+p.tags:"");$("#st").value=p.status;["mood","story","tI","tF","tFl","alt","tagsIG","titre"].forEach(k=>$("#"+k).value=p[k]||"");$("#genre").value=p.genre||"Oiseaux";fillSgrp(p.sgrp||(allEsp()[p.esp]||[])[2],p.esp||"");$("#titres").innerHTML="";count();$("#tone").value=p.tone||"naturel";$("#ai").open=!!(p.tI||p.story);$("#aiMsg").textContent="";
  document.querySelectorAll("#nets input").forEach(c=>c.checked=(p.nets||[]).includes(c.value));
  $("#prev").hidden=!thumb;$("#prev").src=thumb;$("#ph").value="";$("#del").hidden=!id;$("#dlg").showModal();
 }
@@ -209,7 +252,7 @@ $("#pasteAns").onclick=async()=>{try{aiFill(await navigator.clipboard.readText()
 $("#cpAlt").onclick=()=>copy($("#alt").value);
 $("#sv").onclick=()=>{
  const nets=[...document.querySelectorAll("#nets input:checked")].map(c=>c.value);
- const p={id:editId||String(Date.now()),date:$("#d").value,nets,subject:$("#sub").value.trim(),caption:$("#cap").value.trim(),tags:"",status:$("#st").value,thumb,tone:$("#tone").value};["mood","story","tI","tF","tFl","alt","tagsIG","esp","genre","titre"].forEach(k=>p[k]=$("#"+k).value.trim());
+ const p={id:editId||String(Date.now()),date:$("#d").value,nets,subject:$("#sub").value.trim(),caption:$("#cap").value.trim(),tags:"",status:$("#st").value,thumb,tone:$("#tone").value};["mood","story","tI","tF","tFl","alt","tagsIG","esp","genre","sgrp","titre"].forEach(k=>p[k]=$("#"+k).value.trim());
  if(!p.date)return alert("Choisis une date.");
  data.posts=data.posts.filter(x=>x.id!==p.id).concat(p);save();$("#dlg").close();render();
 };
