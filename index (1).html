@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planning photo nature</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#3E5C4A">
+<style>
+:root{--bg:#E9EEEA;--ink:#1D2B2A;--mut:#5D6E69;--moss:#3E5C4A;--sand:#D6C98A;--dawn:#4F7A99;--card:#F8FAF8;--line:#C9D3CD}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+h1,h2{font-family:"Iowan Old Style",Georgia,serif;font-weight:600;margin:0}
+header{background:var(--moss);color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;flex:1;min-width:150px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--sand);outline-offset:1px}
+header button{background:transparent;color:#fff;border-color:#ffffff66}
+button.main{background:var(--moss);color:#fff;border-color:var(--moss)}
+main{max-width:1000px;margin:0 auto;padding:14px}
+.today{background:var(--card);border-left:5px solid var(--sand);padding:10px 14px;margin-bottom:14px;border-radius:4px}
+.today h2{font-size:17px;margin-bottom:6px}
+.row{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.row img{width:48px;height:48px;object-fit:cover;border-radius:4px}
+.row div{flex:1;min-width:0}
+.nav{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.nav h2{flex:1;text-align:center;font-size:22px;text-transform:capitalize}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.dow{font-size:12px;color:var(--mut);text-align:center}
+.day{background:var(--card);min-height:84px;border-radius:4px;padding:3px;cursor:pointer;overflow:hidden;border:1px solid transparent}
+.day.out{opacity:.45}.day.now{border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss)}
+.day small{color:var(--mut)}
+.p{position:relative;margin-top:3px;border-radius:3px;overflow:hidden;background:var(--line);height:34px;display:flex;align-items:flex-end}
+.p img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.p span{position:relative;font-size:10px;background:#000000aa;color:#fff;padding:0 3px;border-radius:0 3px 0 0}
+.p.s-prête{outline:2px solid var(--moss)}.p.s-publiée{outline:2px solid var(--dawn);opacity:.7}
+.legend{font-size:12px;color:var(--mut);margin:8px 0}
+dialog{border:0;border-radius:8px;padding:16px;width:min(480px,94vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+label{display:block;margin:8px 0 2px;font-size:13px;color:var(--mut)}
+input[type=text],input[type=date],textarea,select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:#fff}
+textarea{min-height:80px}
+.nets label{display:inline-flex;gap:4px;align-items:center;margin-right:12px;color:var(--ink);font-size:15px}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#prev{max-width:120px;max-height:120px;border-radius:4px;display:block;margin-top:6px}
+#ai summary{cursor:pointer;margin-top:10px;font-weight:600}#titres{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#aiMsg{color:var(--mut);display:block;margin-top:6px}
+@media(max-width:600px){.day{min-height:62px}.p{height:24px}.p span{display:none}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:o .15s}@keyframes o{from{opacity:0}}}
+</style></head><body>
+<header><h1>Planning photo nature</h1>
+<button id="add" class="main">Nouvelle publication</button>
+<button id="exp">Sauvegarder</button><button id="imp">Restaurer</button><button id="ics">Export agenda</button>
+<input id="file" type="file" accept=".json" hidden></header>
+<main>
+<section class="today"><h2>À publier aujourd’hui</h2><div id="todayList"></div></section>
+<div class="nav"><button id="pm" aria-label="Mois précédent">‹</button><h2 id="mt"></h2><button id="nm" aria-label="Mois suivant">›</button></div>
+<div class="grid" id="g"></div>
+<p class="legend">F = Facebook, I = Instagram, Fl = Flickr. Contour vert : prête. Contour bleu : publiée. Les données restent sur cet appareil : pense à sauvegarder.</p>
+</main>
+<dialog id="dlg">
+<h2 id="dt">Publication</h2>
+<label for="d">Date</label><input id="d" type="date">
+<label>Réseaux</label><div class="nets" id="nets"><label><input type="checkbox" value="F">Facebook</label><label><input type="checkbox" value="I">Instagram</label><label><input type="checkbox" value="Fl">Flickr</label></div>
+<label for="sub">Sujet ou lieu</label><input id="sub" type="text" placeholder="Rouge-gorge, forêt de Fontainebleau…">
+<label for="cap">Légende</label><textarea id="cap"></textarea>
+<details id="ai"><summary>Assistant de rédaction</summary>
+<label for="mood">Ambiance</label><input id="mood" type="text" placeholder="Lumière du matin">
+<label for="story">Histoire de la photo</label><textarea id="story" placeholder="Plusieurs heures d’affût…"></textarea>
+<label for="tone">Ton</label><select id="tone"><option>naturel</option><option>poétique</option><option>technique</option></select>
+<div class="acts"><button id="gen" class="main">Générer les 3 textes</button><button id="cpPrompt">Copier la demande</button><button id="pasteAns">Coller la réponse</button></div>
+<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="sendImg" checked>Envoyer la photo à l’IA (réduite à 800 px)</label>
+<small id="aiMsg">Génère avec ta clé API Claude ou avec LM Studio, ou copie la demande dans Claude puis colle la réponse.</small>
+<details id="cfgD"><summary>Connexion à l’IA</summary>
+<label for="prov">Fournisseur</label><select id="prov"><option value="gemini">Gemini (gratuit)</option><option value="claude">Claude (payant)</option><option value="lm">LM Studio (sur le PC)</option></select>
+<div id="keyBox"><label for="akey">Clé API</label><input id="akey" type="password" autocomplete="off">
+<label for="amodel">Modèle</label><input id="amodel" type="text"></div>
+<small id="keyHelp"></small><small>La clé reste sur cet appareil et n’est pas incluse dans les sauvegardes.</small></details>
+<label for="titre">Titre</label><input id="titre" type="text"><div id="titres"></div>
+<label for="tI">Instagram</label><textarea id="tI"></textarea>
+<label for="tF">Facebook</label><textarea id="tF"></textarea>
+<label for="tFl">Flickr</label><textarea id="tFl"></textarea>
+<label for="alt">Texte alternatif</label><textarea id="alt" style="min-height:50px"></textarea>
+<div class="acts"><button id="cpAlt">Copier le texte alternatif</button></div>
+</details>
+<label for="genre">Type de photo</label><select id="genre"></select>
+<label for="esp">Espèce</label><div style="display:flex;gap:6px"><select id="esp"></select><button id="newEsp">Ajouter</button></div>
+<label for="tagsIG">Hashtags Instagram (5 maximum)</label><div style="display:flex;gap:6px"><input id="tagsIG" type="text"><button id="propose">Proposer</button></div><small id="cnt"></small>
+<label for="st">Statut</label><select id="st"><option>idée</option><option>prête</option><option>publiée</option></select>
+<label for="ph">Photo (miniature)</label><input id="ph" type="file" accept="image/*"><img id="prev" alt="" hidden>
+<div class="acts"><button id="sv" class="main">Enregistrer</button><button id="cp">Copier légende + hashtags</button><button id="del">Supprimer</button><button id="cl">Fermer</button></div>
+</dialog>
+<script>
+const $=s=>document.querySelector(s);
+let db,cur=new Date(),editId=null,thumb="",aiImg="";
+let data={posts:[],groups:{Oiseaux:"#oiseaux #birdphotography #wildlifephotography #naturephotography",Macro:"#macrophotography #macro #insects #tinyworld",Paysage:"#landscapephotography #naturelovers #paysage #france"}};
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const q=indexedDB.open("planning-photo",1);
+q.onupgradeneeded=()=>q.result.createObjectStore("kv");
+q.onsuccess=()=>{db=q.result;db.transaction("kv").objectStore("kv").get("data").onsuccess=e=>{if(e.target.result)data=e.target.result;render()}};
+q.onerror=render;
+const save=()=>{try{db.transaction("kv","readwrite").objectStore("kv").put(data,"data")}catch(e){alert("Sauvegarde impossible dans ce navigateur.")}};
+function txt(p){return (p.caption||"")+(p.caption?"\n\n":"")+(p.tags||"")}
+function render(){
+ const y=cur.getFullYear(),m=cur.getMonth();
+ $("#mt").textContent=cur.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+ const first=new Date(y,m,1),start=new Date(y,m,1-((first.getDay()+6)%7)),now=ymd(new Date());
+ let h=["lun","mar","mer","jeu","ven","sam","dim"].map(d=>`<div class="dow">${d}</div>`).join("");
+ for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d);
+  if(i>=35&&d.getMonth()!==m)break;
+  const ps=data.posts.filter(p=>p.date===k);
+  h+=`<div class="day${d.getMonth()!==m?" out":""}${k===now?" now":""}" data-d="${k}" tabindex="0"><small>${d.getDate()}</small>`+
+  ps.map(p=>`<div class="p s-${p.status}" data-id="${p.id}">${p.thumb?`<img src="${p.thumb}" alt="">`:""}<span>${(p.nets||[]).join(" ")}</span></div>`).join("")+`</div>`}
+ $("#g").innerHTML=h;
+ const t=data.posts.filter(p=>p.date===now&&p.status!=="publiée");
+ $("#todayList").innerHTML=t.length?t.map(p=>`<div class="row">${p.thumb?`<img src="${p.thumb}" alt="">`:""}<div><b>${esc(p.titre||p.subject||"Sans titre")}</b><br><small>${(p.nets||[]).join(", ")}</small></div>${(p.nets||[]).map(n=>`<button data-cp="${p.id}|${n}">Copier ${n}</button>`).join("")}<button data-ok="${p.id}">Publiée</button></div>`).join(""):"<small>Rien de prévu aujourd’hui. Clique sur un jour pour planifier.</small>";
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const GENRES={"Oiseaux":["#birdphotography","#birdsofinstagram","#oiseaux","#birdwatching"],"Faune sauvage":["#wildlifephotography","#faunesauvage","#wildlife_perfection"],"Macro":["#macrophotography","#insectphotography","#macro_perfection","#tinyworld"],"Paysage":["#landscapephotography","#paysage","#landscapelovers","#goldenhour"]};
+const GEN=["#naturephotography","#naturelovers","#photographienature","#natureaddict","#photonature"],REG=["#yonne","#bourgogne"];
+const ESP=Object.fromEntries([["Martin-pêcheur","Oiseaux","#martinpêcheur #kingfisher"],["Rouge-gorge","Oiseaux","#rougegorge #europeanrobin"],["Mésange bleue","Oiseaux","#mésangebleue #bluetit"],["Mésange charbonnière","Oiseaux","#mésangecharbonnière #greattit"],["Héron cendré","Oiseaux","#héroncendré #greyheron"],["Aigrette garzette","Oiseaux","#aigrettegarzette #littleegret"],["Cigogne blanche","Oiseaux","#cigogneblanche #whitestork"],["Buse variable","Oiseaux","#busevariable #commonbuzzard"],["Faucon crécerelle","Oiseaux","#fauconcrécerelle #kestrel"],["Milan royal","Oiseaux","#milanroyal #redkite"],["Pic épeiche","Oiseaux","#picépeiche #woodpecker"],["Chouette hulotte","Oiseaux","#chouettehulotte #tawnyowl"],["Huppe fasciée","Oiseaux","#huppefasciée #hoopoe"],["Geai des chênes","Oiseaux","#geaideschênes #eurasianjay"],["Pinson des arbres","Oiseaux","#pinsondesarbres #chaffinch"],["Chevreuil","Faune sauvage","#chevreuil #roedeer"],["Cerf élaphe","Faune sauvage","#cerfélaphe #reddeer"],["Renard roux","Faune sauvage","#renardroux #redfox"],["Écureuil roux","Faune sauvage","#écureuilroux #redsquirrel"],["Sanglier","Faune sauvage","#sanglier #wildboar"],["Lièvre d’Europe","Faune sauvage","#lièvre #europeanhare"],["Blaireau","Faune sauvage","#blaireau #badger"],["Grenouille verte","Faune sauvage","#grenouille #frogphotography"],["Libellule","Macro","#libellule #dragonfly"],["Papillon","Macro","#papillon #butterflyphotography"],["Abeille","Macro","#abeille #beemacro"],["Araignée","Macro","#araignée #spiderphotography"],["Coccinelle","Macro","#coccinelle #ladybug"],["Collembole","Macro","#collembole #springtail"]].map(([n,g,t])=>[n,[g,t]]));
+function fillEsp(){data.especes=data.especes||structuredClone(ESP);
+ if(!$("#genre").options.length)$("#genre").innerHTML=Object.keys(GENRES).map(g=>`<option>${g}</option>`).join("");
+ fillEspList()}
+function fillEspList(sel){const g=$("#genre").value;
+ $("#esp").innerHTML='<option value="">(aucune espèce)</option>'+Object.keys(data.especes).filter(n=>data.especes[n][0]===g).sort((a,b)=>a.localeCompare(b,"fr")).map(n=>`<option>${esc(n)}</option>`).join("");
+ if(sel)$("#esp").value=sel}
+$("#genre").onchange=()=>fillEspList();
+const pick=(a,n)=>[...a].sort(()=>Math.random()-.5).slice(0,n);
+const count=()=>{const n=$("#tagsIG").value.split(/\s+/).filter(Boolean).length;$("#cnt").textContent=n+"/5 hashtags"+(n>5?" : Instagram n’en accepte plus que 5.":"")};
+function proposeTags(){
+ const e=(data.especes[$("#esp").value]||["",""])[1].split(/\s+/).filter(Boolean),g=GENRES[$("#genre").value]||[];
+ let t=[...new Set([...e.slice(0,2),...pick(g,1),...pick(GEN,e.length?1:2),...pick(REG,1)])];
+ t=[...t,...pick([...GEN,...g].filter(x=>!t.includes(x)),5-t.length)].slice(0,5);
+ $("#tagsIG").value=t.join(" ");count()}
+$("#propose").onclick=proposeTags;$("#tagsIG").oninput=count;
+$("#esp").onchange=()=>{const e=data.especes[$("#esp").value];if(e)$("#genre").value=e[0]};
+$("#newEsp").onclick=()=>{const n=prompt("Nom de l’espèce (ex. Hibou moyen-duc)");if(!n)return;const t=prompt("Hashtags de l’espèce, 2 conseillés (ex. #hibou #owl)");if(!t)return;data.especes[n]=[$("#genre").value,t.trim()];save();fillEsp();$("#esp").value=n};
+function openDlg(id,date){
+ editId=id;const p=data.posts.find(x=>x.id===id)||{date:date||ymd(new Date()),nets:["I"],status:"idée"};
+ thumb=p.thumb||"";aiImg="";fillEsp();
+ $("#dt").textContent=id?"Modifier la publication":"Nouvelle publication";
+ $("#d").value=p.date;$("#sub").value=p.subject||"";$("#cap").value=(p.caption||"")+(p.tags?"\n\n"+p.tags:"");$("#st").value=p.status;["mood","story","tI","tF","tFl","alt","tagsIG","titre"].forEach(k=>$("#"+k).value=p[k]||"");$("#genre").value=p.genre||"Oiseaux";fillEspList(p.esp||"");$("#titres").innerHTML="";count();$("#tone").value=p.tone||"naturel";$("#ai").open=!!(p.tI||p.story);$("#aiMsg").textContent="";
+ document.querySelectorAll("#nets input").forEach(c=>c.checked=(p.nets||[]).includes(c.value));
+ $("#prev").hidden=!thumb;$("#prev").src=thumb;$("#ph").value="";$("#del").hidden=!id;$("#dlg").showModal();
+}
+$("#g").onclick=e=>{const p=e.target.closest(".p");if(p)return openDlg(p.dataset.id);const d=e.target.closest(".day");if(d)openDlg(null,d.dataset.d)};
+$("#g").onkeydown=e=>{if(e.key==="Enter"&&e.target.dataset.d)openDlg(null,e.target.dataset.d)};
+$("#add").onclick=()=>openDlg();
+$("#pm").onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};
+$("#nm").onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
+$("#cl").onclick=()=>$("#dlg").close();
+$("#ph").onchange=async e=>{const f=e.target.files[0];if(!f)return;thumb=await mk(f);aiImg=await mk(f,800);$("#prev").src=thumb;$("#prev").hidden=false};
+function mk(f,mx=240){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,mx/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);r(c.toDataURL("image/jpeg",.7))};i.src=URL.createObjectURL(f)})}
+function aiPrompt(im){return `Tu es un photographe nature français qui rédige ses publications. Photo : ${$("#sub").value.trim()||"photo nature"}. Espèce : ${$("#esp").value||"non précisée"}. Ambiance : ${$("#mood").value.trim()||"non précisée"}. Histoire : ${$("#story").value.trim()||"non précisée"}. Ton : ${$("#tone").value}.
+Rédige trois textes différents, sans répéter les mêmes phrases d’un réseau à l’autre :
+- instagram : légende courte et poétique (3 à 5 lignes), sans hashtag (l’application les ajoute) ;
+- facebook : texte qui raconte l’histoire de la prise de vue (5 à 8 lignes), sans hashtag ;
+- flickr : description plus photographique (sujet, lumière, conditions), 3 à 5 lignes, puis 5 mots-clés ;
+- titres : cinq propositions de titre court (moins de 8 mots), de tons différents (poétique, descriptif, narratif, sobre, évocateur) ;
+- alt : texte alternatif factuel décrivant l’image, moins de 120 caractères.
+N’utilise que les faits donnés ci-dessus : n’invente ni lieu, ni réglage, ni date, ni anecdote.
+${im?"Une photo est jointe : appuie-toi sur ce qu’on y voit (lumière, pose, composition) pour les titres, les textes et le texte alternatif, sans rien inventer qui ne soit ni visible ni dans les informations.\n":""}Réponds uniquement avec un JSON : {"titres":["","","","",""],"instagram":"","facebook":"","flickr":"","alt":""}`}
+function aiFill(raw){const j=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
+ const nt=x=>String(x||"").replace(/\s*#\S+/g,"").trim();$("#tI").value=nt(j.instagram);$("#tF").value=nt(j.facebook);$("#tFl").value=String(j.flickr||"");$("#alt").value=String(j.alt||"");$("#titres").innerHTML=(Array.isArray(j.titres)?j.titres:[]).slice(0,5).map(t=>`<button type="button">${esc(String(t))}</button>`).join("");$("#ai").open=true}
+const DEF={gemini:"gemini-3.7-flash",claude:"claude-sonnet-5-6"},HELP={gemini:"Clé gratuite sur aistudio.google.com (compte Google). Dans la version gratuite, Google peut réutiliser le contenu envoyé pour améliorer ses produits.",claude:"Clé payante, facturée à l’usage, sur console.anthropic.com.",lm:"Aucune clé : LM Studio doit tourner sur ce PC."};
+let cfg={prov:"gemini",keys:{},models:{}};
+try{const o=JSON.parse(localStorage.getItem("ppset")||"{}");if(o.key){o.keys={claude:o.key};o.models={claude:o.model}}Object.assign(cfg,o);cfg.keys=cfg.keys||{};cfg.models=cfg.models||{}}catch(e){}
+function cfgShow(){const q=cfg.prov;$("#prov").value=q;$("#akey").value=cfg.keys[q]||"";$("#amodel").value=cfg.models[q]||DEF[q]||"";$("#keyBox").hidden=q==="lm";$("#keyHelp").textContent=HELP[q]+" "}
+function cfgSave(){const q=$("#prov").value;cfg.prov=q;cfg.keys[q]=$("#akey").value.trim();cfg.models[q]=$("#amodel").value.trim()||DEF[q]||"";try{localStorage.setItem("ppset",JSON.stringify(cfg))}catch(e){}}
+$("#prov").onchange=()=>{cfg.prov=$("#prov").value;cfgShow();cfgSave()};
+["akey","amodel"].forEach(id=>$("#"+id).onchange=cfgSave);
+cfgShow();
+$("#titres").onclick=e=>{if(e.target.tagName==="BUTTON")$("#titre").value=e.target.textContent};
+const sleep=z=>new Promise(r=>setTimeout(r,z));
+async function gemModels(key,first){
+ const def=[first,"gemini-3.6-flash","gemini-3.5-flash"];
+ try{const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",{headers:{"x-goog-api-key":key},signal:AbortSignal.timeout(8000)});
+  const l=((await r.json()).models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes("generateContent")&&/flash/.test(x.name)&&!/image|tts|live|audio|embed|robotics|computer|native/.test(x.name)).map(x=>x.name.replace("models/",""));
+  l.sort((a,b)=>/lite/.test(b)-/lite/.test(a));
+  const u=[...new Set([first,...l])].slice(0,5);return u.length>1?u:def}
+ catch(e){return def}}
+$("#gen").onclick=async()=>{const m=$("#aiMsg"),P=cfg.prov,key=cfg.keys[P]||"",model=cfg.models[P]||DEF[P],b64=(P!=="lm"&&$("#sendImg").checked&&(aiImg||thumb)||"").split(",")[1]||"";m.textContent="Rédaction en cours…";
+ try{let out;
+  if(P!=="lm"&&!key){m.textContent="Ajoute ta clé API dans « Connexion à l’IA » (Gemini est gratuit), ou choisis LM Studio.";$("#cfgD").open=true;return}
+  if(P==="gemini"){
+   const ms=await gemModels(key,model);let last;
+   for(let i=0;i<ms.length&&!out;i++){const mo=ms[i],n=i?1:3;
+    for(let t=0;t<n&&!out;t++){
+     m.textContent="Rédaction en cours… ("+mo+(t?", essai "+(t+1):"")+")";
+     try{
+      const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(mo)+":generateContent",{method:"POST",signal:AbortSignal.timeout(25000),headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[...(b64?[{inline_data:{mime_type:"image/jpeg",data:b64}}]:[]),{text:aiPrompt(!!b64)}]}],generationConfig:{temperature:.9}})});
+      const j=await r.json();
+      if(r.ok){const c=j.candidates&&j.candidates[0];out=c&&c.content&&c.content.parts?c.content.parts.map(x=>x.text||"").join(""):"";if(!out)last=new Error("Réponse vide ou bloquée par Gemini");break}
+      last=new Error((j.error&&j.error.message)||r.status);
+      if(r.status===404)break;
+      if(![429,500,503].includes(r.status)){last.fatal=true;throw last}
+     }catch(e){if(e.fatal)throw e;last=e}
+     if(!out&&t<n-1)await sleep(2000*(t+1));
+    }
+   }
+   if(!out)throw last||new Error("Aucune réponse de Gemini")}
+  else if(P==="claude"){
+   const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model,max_tokens:1500,messages:[{role:"user",content:[...(b64?[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}}]:[]),{type:"text",text:aiPrompt(!!b64)}]}]})});
+   const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);out=j.content[0].text}
+  else{const B="http://localhost:1234/v1",id=(await(await fetch(B+"/models")).json()).data[0].id;
+   out=(await(await fetch(B+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:id,temperature:.8,messages:[{role:"user",content:aiPrompt()}]})})).json()).choices[0].message.content}
+  aiFill(out);m.textContent="Titres et textes générés : relis-les et ajuste avant de publier."}
+ catch(e){m.textContent="Échec : "+(P==="lm"?"LM Studio est injoignable (serveur local démarré, CORS activé).":(/NetworkError|Failed to fetch|aborted|TimeoutError|timed out/i.test(e.name+e.message)?"Gemini n’a pas répondu après plusieurs essais sur plusieurs modèles : il est probablement saturé en ce moment, ou ton réseau coupe la connexion.":e.message+" (vérifie la clé et la connexion)."))+" Tu peux aussi utiliser « Copier la demande »."}};
+$("#cpPrompt").onclick=()=>copy(aiPrompt());
+$("#pasteAns").onclick=async()=>{try{aiFill(await navigator.clipboard.readText());$("#aiMsg").textContent="Réponse collée."}catch(e){$("#aiMsg").textContent="Le presse-papiers ne contient pas la réponse JSON attendue."}};
+$("#cpAlt").onclick=()=>copy($("#alt").value);
+$("#sv").onclick=()=>{
+ const nets=[...document.querySelectorAll("#nets input:checked")].map(c=>c.value);
+ const p={id:editId||String(Date.now()),date:$("#d").value,nets,subject:$("#sub").value.trim(),caption:$("#cap").value.trim(),tags:"",status:$("#st").value,thumb,tone:$("#tone").value};["mood","story","tI","tF","tFl","alt","tagsIG","esp","genre","titre"].forEach(k=>p[k]=$("#"+k).value.trim());
+ if(!p.date)return alert("Choisis une date.");
+ data.posts=data.posts.filter(x=>x.id!==p.id).concat(p);save();$("#dlg").close();render();
+};
+$("#del").onclick=()=>{if(confirm("Supprimer cette publication ?")){data.posts=data.posts.filter(x=>x.id!==editId);save();$("#dlg").close();render()}};
+$("#cp").onclick=()=>copy($("#cap").value);
+function copy(t){navigator.clipboard.writeText(t).then(()=>alert("Texte copié."),()=>alert("Copie impossible : sélectionne le texte à la main."))}
+$("#todayList").onclick=e=>{
+ const c=e.target.dataset.cp,o=e.target.dataset.ok;
+ if(c){const[i,n]=c.split("|"),p=data.posts.find(x=>x.id===i);copy(n==="I"?((p.tI||p.caption||"")+(p.tagsIG?"\n\n"+p.tagsIG:"")):(p["t"+n]||txt(p)))}
+ if(o){data.posts.find(x=>x.id===o).status="publiée";save();render()}
+};
+$("#exp").onclick=()=>dl("planning-photo-"+ymd(new Date())+".json",JSON.stringify(data),"application/json");
+$("#imp").onclick=()=>$("#file").click();
+$("#file").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!Array.isArray(j.posts))throw 0;if(confirm("Remplacer les données actuelles ?")){data=j;save();render()}}catch(x){alert("Fichier de sauvegarde invalide.")}};
+$("#ics").onclick=()=>{
+ const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//planning-photo//FR"];
+ data.posts.filter(p=>p.status!=="publiée").forEach(p=>{const d=p.date.replace(/-/g,"");
+  L.push("BEGIN:VEVENT","UID:"+p.id+"@planning-photo","DTSTAMP:"+d+"T000000","DTSTART:"+d+"T090000","DTEND:"+d+"T091500","SUMMARY:Publier : "+(p.subject||"photo")+" ("+(p.nets||[]).join(", ")+")","BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Publication photo","TRIGGER:PT0S","END:VALARM","END:VEVENT")});
+ L.push("END:VCALENDAR");dl("publications.ics",L.join("\r\n"),"text/calendar");
+};
+function dl(n,t,m){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js");
+render();
+</script></body></html>
