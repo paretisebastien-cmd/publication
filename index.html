@@ -173,8 +173,21 @@ $("#gen").onclick=async()=>{const m=$("#aiMsg"),P=cfg.prov,key=cfg.keys[P]||"",m
  try{let out;
   if(P!=="lm"&&!key){m.textContent="Ajoute ta clé API dans « Connexion à l’IA » (Gemini est gratuit), ou choisis LM Studio.";$("#cfgD").open=true;return}
   if(P==="gemini"){
-   const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[...(b64?[{inline_data:{mime_type:"image/jpeg",data:b64}}]:[]),{text:aiPrompt(!!b64)}]}],generationConfig:{temperature:.9}})});
-   const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);out=j.candidates[0].content.parts.map(x=>x.text||"").join("")}
+   const ms=[...new Set([model,"gemini-3.6-flash","gemini-3.5-flash"])];let last;
+   for(const mo of ms){
+    for(let t=0;t<2&&!out;t++){
+     m.textContent="Rédaction en cours… ("+mo+(t?", nouvel essai":"")+")";
+     const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(mo)+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[...(b64?[{inline_data:{mime_type:"image/jpeg",data:b64}}]:[]),{text:aiPrompt(!!b64)}]}],generationConfig:{temperature:.9}})});
+     const j=await r.json();
+     if(r.ok){const c=j.candidates&&j.candidates[0];out=c&&c.content&&c.content.parts?c.content.parts.map(x=>x.text||"").join(""):"";if(!out)last=new Error("Réponse vide ou bloquée par Gemini");break}
+     last=new Error((j.error&&j.error.message)||r.status);
+     if(r.status===404)break;
+     if(![429,500,503].includes(r.status))throw last;
+     await new Promise(z=>setTimeout(z,3000));
+    }
+    if(out)break;
+   }
+   if(!out)throw last||new Error("Aucune réponse de Gemini")}
   else if(P==="claude"){
    const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model,max_tokens:1500,messages:[{role:"user",content:[...(b64?[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}}]:[]),{type:"text",text:aiPrompt(!!b64)}]}]})});
    const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);out=j.content[0].text}
