@@ -36,7 +36,7 @@ main{max-width:1000px;margin:0 auto;padding:14px}
 dialog{border:0;border-radius:8px;padding:16px;width:min(480px,94vw);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:#0008}
 label{display:block;margin:8px 0 2px;font-size:13px;color:var(--mut)}
-input[type=text],input[type=date],textarea,select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:#fff}
+input[type=text],input[type=date],input[type=time],input[type=password],textarea,select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:#fff}
 textarea{min-height:80px}
 .nets label{display:inline-flex;gap:4px;align-items:center;margin-right:12px;color:var(--ink);font-size:15px}
 .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
@@ -58,6 +58,7 @@ textarea{min-height:80px}
 <dialog id="dlg">
 <h2 id="dt">Publication</h2>
 <label for="d">Date</label><input id="d" type="date">
+<label for="hr">Heure de publication</label><input id="hr" type="time">
 <label>Réseaux</label><div class="nets" id="nets"><label><input type="checkbox" value="F">Facebook</label><label><input type="checkbox" value="I">Instagram</label><label><input type="checkbox" value="Fl">Flickr</label></div>
 <label for="sub">Sujet ou lieu</label><input id="sub" type="text" placeholder="Rouge-gorge, forêt de Fontainebleau…">
 <label for="cap">Légende</label><textarea id="cap"></textarea>
@@ -86,11 +87,16 @@ textarea{min-height:80px}
 <label for="tagsIG">Hashtags Instagram (5 maximum)</label><div style="display:flex;gap:6px"><input id="tagsIG" type="text"><button id="propose">Proposer</button></div><small id="cnt"></small>
 <label for="st">Statut</label><select id="st"><option>idée</option><option>prête</option><option>publiée</option></select>
 <label for="ph">Photo (miniature)</label><input id="ph" type="file" accept="image/*"><img id="prev" alt="" hidden>
+<details id="bufD"><summary>Connexion à Buffer</summary>
+<label for="bkey">Clé API Buffer</label><input id="bkey" type="password" autocomplete="off">
+<small>Dans Buffer : Settings, API. Cochez assets:write et assets:read. La clé reste sur cet appareil.</small></details>
+<small id="bmsg" role="status"></small>
+<div class="acts"><button id="bsend" class="main">Programmer sur Buffer</button></div>
 <div class="acts"><button id="sv" class="main">Enregistrer</button><button id="cp">Copier légende + hashtags</button><button id="del">Supprimer</button><button id="cl">Fermer</button></div>
 </dialog>
 <script>
 const $=s=>document.querySelector(s);
-let db,cur=new Date(),editId=null,thumb="",aiImg="";
+let db,cur=new Date(),editId=null,thumb="",aiImg="",big=null;
 let data={posts:[],groups:{Oiseaux:"#oiseaux #birdphotography #wildlifephotography #naturephotography",Macro:"#macrophotography #macro #insects #tinyworld",Paysage:"#landscapephotography #naturelovers #paysage #france"}};
 const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const q=indexedDB.open("planning-photo",1);
@@ -178,7 +184,7 @@ $("#propose").onclick=proposeTags;$("#tagsIG").oninput=count;
 $("#newEsp").onclick=()=>{const n=prompt("Nom de l’espèce (ex. Hibou moyen-duc)");if(!n)return;const t=prompt("Hashtags de l’espèce, 2 conseillés (ex. #hibou #owl)");if(!t)return;const sg=$("#sgrp").value||"Autres";data.custom=data.custom||{};data.custom[n]=[$("#genre").value,t.trim(),sg];save();fillSgrp(sg,n)};
 function openDlg(id,date){
  editId=id;const p=data.posts.find(x=>x.id===id)||{date:date||ymd(new Date()),nets:["I"],status:"idée"};
- thumb=p.thumb||"";aiImg="";fillEsp();
+ thumb=p.thumb||"";aiImg="";big=null;$("#hr").value=p.heure||"18:00";$("#bmsg").textContent=p.buf?"Déjà envoyé à Buffer. Une modification ici ne change pas la publication programmée.":"";fillEsp();
  $("#dt").textContent=id?"Modifier la publication":"Nouvelle publication";
  $("#d").value=p.date;$("#sub").value=p.subject||"";$("#cap").value=(p.caption||"")+(p.tags?"\n\n"+p.tags:"");$("#st").value=p.status;["mood","story","tI","tF","tFl","alt","tagsIG","titre"].forEach(k=>$("#"+k).value=p[k]||"");$("#genre").value=p.genre||"Oiseaux";fillSgrp(p.sgrp||(allEsp()[p.esp]||[])[2],p.esp||"");$("#titres").innerHTML="";count();$("#tone").value=p.tone||"naturel";$("#ai").open=!!(p.tI||p.story);$("#aiMsg").textContent="";
  document.querySelectorAll("#nets input").forEach(c=>c.checked=(p.nets||[]).includes(c.value));
@@ -190,7 +196,7 @@ $("#add").onclick=()=>openDlg();
 $("#pm").onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};
 $("#nm").onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
 $("#cl").onclick=()=>$("#dlg").close();
-$("#ph").onchange=async e=>{const f=e.target.files[0];if(!f)return;thumb=await mk(f);aiImg=await mk(f,800);$("#prev").src=thumb;$("#prev").hidden=false};
+$("#ph").onchange=async e=>{const f=e.target.files[0];if(!f)return;big=f.type==="image/jpeg"&&f.size<9e6?f:await mkBig(f);thumb=await mk(f);aiImg=await mk(f,800);$("#prev").src=thumb;$("#prev").hidden=false};
 function mk(f,mx=240){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,mx/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);r(c.toDataURL("image/jpeg",.7))};i.src=URL.createObjectURL(f)})}
 function aiPrompt(im){return `Tu es un photographe nature français qui rédige ses publications. Photo : ${$("#sub").value.trim()||"photo nature"}. Espèce : ${$("#esp").value||"non précisée"}. Ambiance : ${$("#mood").value.trim()||"non précisée"}. Histoire : ${$("#story").value.trim()||"non précisée"}. Ton : ${$("#tone").value}.
 Rédige trois textes différents, sans répéter les mêmes phrases d’un réseau à l’autre :
@@ -250,13 +256,63 @@ $("#gen").onclick=async()=>{const m=$("#aiMsg"),P=cfg.prov,key=cfg.keys[P]||"",m
 $("#cpPrompt").onclick=()=>copy(aiPrompt());
 $("#pasteAns").onclick=async()=>{try{aiFill(await navigator.clipboard.readText());$("#aiMsg").textContent="Réponse collée."}catch(e){$("#aiMsg").textContent="Le presse-papiers ne contient pas la réponse JSON attendue."}};
 $("#cpAlt").onclick=()=>copy($("#alt").value);
-$("#sv").onclick=()=>{
+const store=()=>db.transaction("kv","readwrite").objectStore("kv");
+const getImg=id=>new Promise(r=>{const q=store().get("img:"+id);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)});
+function mkBig(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,2048/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);c.toBlob(r,"image/jpeg",.92)};i.src=URL.createObjectURL(f)})}
+function keep(){
  const nets=[...document.querySelectorAll("#nets input:checked")].map(c=>c.value);
- const p={id:editId||String(Date.now()),date:$("#d").value,nets,subject:$("#sub").value.trim(),caption:$("#cap").value.trim(),tags:"",status:$("#st").value,thumb,tone:$("#tone").value};["mood","story","tI","tF","tFl","alt","tagsIG","esp","genre","sgrp","titre"].forEach(k=>p[k]=$("#"+k).value.trim());
- if(!p.date)return alert("Choisis une date.");
- data.posts=data.posts.filter(x=>x.id!==p.id).concat(p);save();$("#dlg").close();render();
-};
-$("#del").onclick=()=>{if(confirm("Supprimer cette publication ?")){data.posts=data.posts.filter(x=>x.id!==editId);save();$("#dlg").close();render()}};
+ const old=data.posts.find(x=>x.id===editId)||{};
+ const p={...old,id:editId||String(Date.now()),date:$("#d").value,heure:$("#hr").value,nets,subject:$("#sub").value.trim(),caption:$("#cap").value.trim(),tags:"",status:$("#st").value,thumb,tone:$("#tone").value};["mood","story","tI","tF","tFl","alt","tagsIG","esp","genre","sgrp","titre"].forEach(k=>p[k]=$("#"+k).value.trim());
+ if(!p.date){alert("Choisis une date.");return null}
+ editId=p.id;data.posts=data.posts.filter(x=>x.id!==p.id).concat(p);save();
+ if(big){try{store().put(big,"img:"+p.id)}catch(e){}}
+ render();return p}
+$("#sv").onclick=()=>{if(keep())$("#dlg").close()};
+try{$("#bkey").value=localStorage.getItem("ppbuf")||""}catch(e){}
+$("#bkey").onchange=()=>{try{localStorage.setItem("ppbuf",$("#bkey").value.trim())}catch(e){}};
+async function gql(query,variables={}){
+ const r=await fetch("https://api.buffer.com",{method:"POST",headers:{Authorization:"Bearer "+$("#bkey").value.trim(),"Content-Type":"application/json"},body:JSON.stringify({query,variables})});
+ const j=await r.json();if(j.errors||!j.data)throw new Error(j.errors?j.errors[0].message:"réponse "+r.status);return j.data}
+async function channels(){
+ const out={};
+ for(const o of (await gql("{account{organizations{id}}}")).account.organizations){
+  const d=await gql("query($i:ChannelsInput!){channels(input:$i){id service}}",{i:{organizationId:o.id}});
+  for(const c of d.channels){const n={instagram:"I",facebook:"F"}[c.service];if(n&&!out[n])out[n]={id:c.id,org:o.id}}}
+ return out}
+const b64=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+async function upload(blob,org){
+ const r=await fetch("https://uploads.buffer.com/uploads",{method:"POST",headers:{Authorization:"Bearer "+$("#bkey").value.trim(),"Tus-Resumable":"1.0.0","Content-Type":"application/offset+octet-stream","Upload-Length":String(blob.size),"Upload-Metadata":"filename "+b64("photo.jpg")+",organizationId "+b64(org)},body:blob});
+ const j=await r.json().catch(()=>({}));if(!r.ok||!j.id)throw new Error(j.message||"envoi de la photo refusé ("+r.status+")");return j.id}
+$("#bsend").onclick=async()=>{
+ const m=$("#bmsg"),btn=$("#bsend"),say=t=>m.textContent=t;
+ if(!$("#bkey").value.trim()){$("#bufD").open=true;return say("Ajoute d’abord ta clé API Buffer.")}
+ const p=keep();if(!p)return;
+ const todo=p.nets.filter(n=>n!=="Fl");
+ if(!todo.length)return say("Coche Instagram ou Facebook (Flickr ne passe pas par Buffer).");
+ const when=new Date(p.date+"T"+(p.heure||"18:00"));
+ if(when<=new Date())return say("Choisis une date et une heure à venir.");
+ const img=big||await getImg(p.id);
+ if(!img)return say("Sélectionne à nouveau la photo : seule la miniature avait été gardée.");
+ if(p.buf&&todo.every(n=>p.buf[n])){if(!confirm("Déjà programmé. Renvoyer ? Supprime d’abord l’ancienne publication dans Buffer, sinon elle paraîtra deux fois."))return;p.buf={}}
+ btn.disabled=true;const done=[],fail=[];
+ try{
+  say("Connexion à Buffer…");const ch=await channels(),assets={};
+  for(const n of todo){
+   const name=n==="I"?"Instagram":"Facebook";
+   if(p.buf&&p.buf[n])continue;
+   const c=ch[n];if(!c){fail.push(name+" : aucun canal relié dans Buffer");continue}
+   say("Envoi vers "+name+"…");
+   assets[c.org]=assets[c.org]||await upload(img,c.org);
+   const image={id:assets[c.org]};if(p.alt)image.metadata={altText:p.alt};
+   const text=n==="I"?[p.tI||p.caption,p.tagsIG].filter(Boolean).join("\n\n"):(p.tF||p.caption);
+   const d=await gql("mutation($i:CreatePostInput!){createPost(input:$i){... on PostActionSuccess{post{id}} ... on MutationError{message}}}",{i:{channelId:c.id,text,schedulingType:"automatic",mode:"customScheduled",dueAt:when.toISOString(),assets:[{image}],metadata:n==="I"?{instagram:{type:"post",shouldShareToFeed:true}}:{facebook:{type:"post"}}}});
+   if(!d.createPost.post){fail.push(name+" : "+d.createPost.message);continue}
+   p.buf={...p.buf,[n]:d.createPost.post.id};done.push(name);save()}
+  if(done.length&&!fail.length){p.status="prête";$("#st").value="prête";save();render()}
+  say([done.length?"Programmé : "+done.join(" et ")+".":"",...fail].filter(Boolean).join(" ")||"Rien à envoyer.");
+ }catch(e){say("Échec : "+(e instanceof TypeError?"connexion impossible à Buffer (réseau, ou appel bloqué par le navigateur).":e.message)+(done.length?" Déjà programmé : "+done.join(", ")+".":""))}
+ finally{btn.disabled=false}};
+$("#del").onclick=()=>{if(confirm("Supprimer cette publication ?")){data.posts=data.posts.filter(x=>x.id!==editId);save();try{store().delete("img:"+editId)}catch(e){};$("#dlg").close();render()}};
 $("#cp").onclick=()=>copy($("#cap").value);
 function copy(t){navigator.clipboard.writeText(t).then(()=>alert("Texte copié."),()=>alert("Copie impossible : sélectionne le texte à la main."))}
 $("#todayList").onclick=e=>{
