@@ -88,7 +88,7 @@ textarea{min-height:80px}
 <label for="st">Statut</label><select id="st"><option>idée</option><option>prête</option><option>publiée</option></select>
 <label for="ph">Photo en pleine résolution (JPEG conseillé)</label><input id="ph" type="file" accept="image/jpeg,image/png,image/webp"><img id="prev" alt="" hidden>
 <label for="bord">Marges Instagram (seulement si le format l’exige)</label><select id="bord"><option value="blanc">Blanches</option><option value="noir">Noires</option><option value="flou">Fond flou</option></select>
-<div class="acts"><button id="exp3" class="main">Enregistrer les 3 fichiers + texte</button><button id="dir">Choisir le dossier</button><button id="share">Partager vers Proton</button></div><small id="fmsg" role="status"></small>
+<div class="acts"><button id="exp3" class="main">Enregistrer les 3 fichiers + texte</button><button id="dir">Choisir le dossier</button><button id="share">Partager vers Proton</button><button type="button" id="dlTxt">Télécharger le .txt</button></div><small id="fmsg" role="status"></small>
 <details id="bufD"><summary>Connexion à Buffer</summary>
 <label for="bkey">Clé API Buffer</label><input id="bkey" type="password" autocomplete="off">
 <small>Dans Buffer : Settings, API. Cochez assets:write et assets:read. La clé reste sur cet appareil.</small></details>
@@ -334,12 +334,22 @@ async function build3Files(f){
   new File([f],`${base}_flickr.${ext}`,{type:mime}),
   buildTextSummary(base)
  ]}
+function currentBaseName(){
+ const fallback=((big&&big.name)||"photo.jpg").replace(/\.[^.]+$/,"");
+ const chosen=$("#titre").value.trim()||$("#sub").value.trim()||fallback;
+ const slug=slugName(chosen,fallback);
+ const datePart=($("#d").value||ymd(new Date())).replace(/[^0-9-]/g,"");
+ return `${datePart}_${slug}`
+}
 async function shareFiles(files,m){
  const mo=(files.reduce((t,f)=>t+f.size,0)/1e6).toFixed(1);
  const title=$("#titre").value||$("#sub").value||"Photo nature";
  const txtFile=files.find(f=>f.type.startsWith("text/")||/\.txt$/i.test(f.name));
  const imgFiles=files.filter(f=>f!==txtFile);
  const saveTxt=()=>{if(txtFile)dl(txtFile.name,txtFile,txtFile.type||"text/plain;charset=utf-8")};
+ if(txtFile&&navigator.clipboard&&navigator.clipboard.writeText){
+  try{await navigator.clipboard.writeText(await txtFile.text())}catch(e){}
+ }
  if(!navigator.share){
   files.forEach(file=>dl(file.name,file,file.type));
   m.textContent=`Partage indisponible : ${files.length} fichiers téléchargés en local (${mo} Mo).`;
@@ -349,33 +359,38 @@ async function shareFiles(files,m){
  if(imgFiles.length&&canImgs){
   try{
    await navigator.share({files:imgFiles,title});
+   m.textContent=txtFile
+    ?`Photos envoyées vers le partage (${mo} Mo). Textes copiés dans le presse-papiers (ou bouton « Télécharger le .txt »).`
+    :`Photos envoyées vers le partage (${mo} Mo).`;
+   return;
   }catch(e){
    imgFiles.forEach(file=>dl(file.name,file,file.type));
    saveTxt();
-   m.textContent=e.name==="AbortError"?`Partage annulé : ${files.length} fichiers téléchargés en local (${mo} Mo).`:`Partage photos impossible : ${files.length} fichiers téléchargés en local (${mo} Mo).`;
+   m.textContent=e.name==="AbortError"
+    ?`Partage annulé : ${files.length} fichiers téléchargés en local (${mo} Mo).`
+    :`Partage photos impossible : ${files.length} fichiers téléchargés en local (${mo} Mo).`;
    return;
   }
- }else{
-  imgFiles.forEach(file=>dl(file.name,file,file.type));
  }
- if(!txtFile){m.textContent=`Photos envoyées vers le partage (${mo} Mo).`;return}
- await sleep(350);
- const canTxt=!navigator.canShare||navigator.canShare({files:[txtFile]});
- if(canTxt){
-  try{
-   await navigator.share({files:[txtFile],title});
-   m.textContent=`Photos envoyées vers Proton Drive + texte partagé (${mo} Mo).`;
-   return;
-  }catch(e){}
- }
+ imgFiles.forEach(file=>dl(file.name,file,file.type));
  saveTxt();
- m.textContent=`Photos envoyées vers le partage ; ${txtFile.name} téléchargé en local (${mo} Mo).`;
+ m.textContent=`Partage refusé : ${files.length} fichiers téléchargés en local (${mo} Mo).`;
 }
 let ready=null;
 function prepare(f){
  ready=build3Files(f);
  ready.catch(()=>{});
  return ready}
+$("#dlTxt").onclick=()=>{
+ const m=$("#fmsg");
+ const base=currentBaseName();
+ const txtFile=buildTextSummary(base);
+ dl(txtFile.name,txtFile,txtFile.type);
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  txtFile.text().then(t=>navigator.clipboard.writeText(t)).catch(()=>{});
+ }
+ m.textContent=`${txtFile.name} téléchargé (et copié dans le presse-papiers).`;
+};
 $("#share").onclick=async()=>{
  const m=$("#fmsg");
  try{
