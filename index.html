@@ -273,23 +273,39 @@ async function version(f,net){
  x.drawImage(i,(W-dw)/2,(H-dh)/2,dw,dh);
  let q=.95,out;do{out=await new Promise(r=>c.toBlob(r,"image/jpeg",q));q-=.05}while(out.size>8e6&&q>.6);
  return out}
+async function getSourceFile(){
+ if(big)return big;
+ if(!editId)return null;
+ const f=await getImg(editId);
+ if(f)big=f;
+ return f}
+async function build3Files(f){
+ const base=(f.name||"photo.jpg").replace(/\.[^.]+$/,"");
+ const mime=f.type||"image/jpeg";
+ const ext=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
+ const[igBlob,fbBlob]=await Promise.all([version(f,"I"),version(f,"F")]);
+ return[
+  new File([igBlob],`${base}_instagram.jpg`,{type:"image/jpeg"}),
+  new File([fbBlob],`${base}_facebook.jpg`,{type:"image/jpeg"}),
+  new File([f],`${base}_flickr.${ext}`,{type:mime})
+ ]}
 let ready=null;
 function prepare(f){
- const nom=((f.name||"photo.jpg").replace(/\.[^.]+$/,"")),ext={"image/png":"png","image/webp":"webp"}[f.type]||"jpg";
- ready=(async()=>[new File([await version(f,"I")],nom+"_instagram.jpg",{type:"image/jpeg"}),new File([await version(f,"F")],nom+"_facebook.jpg",{type:"image/jpeg"}),new File([f],nom+"_flickr."+ext,{type:f.type})])();
- ready.catch(()=>{});return ready}
+ ready=build3Files(f);
+ ready.catch(()=>{});
+ return ready}
 let prets=null;
 $("#share").onclick=async()=>{
  const m=$("#fmsg"),r=ready;
  if(!navigator.share||!navigator.canShare)return m.textContent="Partage indisponible : ouvre l’outil en https dans Chrome.";
  if(!r||!prets||prets.r!==r){
-  const f=big||(editId&&await getImg(editId));if(!f)return m.textContent="Choisis d’abord la photo.";
-  big=f;m.textContent="Préparation…";const n=ready||prepare(f);
+  const f=await getSourceFile();if(!f)return m.textContent="Choisis d’abord la photo.";
+  m.textContent="Préparation…";const n=ready||prepare(f);
   try{prets={r:n,files:await n};m.textContent="Fichiers prêts : appuie de nouveau sur « Partager vers Proton »."}catch(e){m.textContent="Échec de la préparation : "+e.message}
   return}
  const files=prets.files,mo=(files.reduce((t,f)=>t+f.size,0)/1e6).toFixed(1);
  if(!navigator.canShare({files}))return m.textContent="Ce navigateur refuse de partager ces fichiers ("+mo+" Mo).";
- navigator.share({files}).then(()=>m.textContent="Fichiers transmis.",e=>{if(e.name!=="AbortError")m.textContent="Partage refusé : "+e.name+", "+e.message+" ("+mo+" Mo)."})};
+ navigator.share({files,title:$("#titre").value||$("#sub").value||"Photo nature"}).then(()=>m.textContent="Fichiers transmis.",e=>{if(e.name!=="AbortError")m.textContent="Partage refusé : "+e.name+", "+e.message+" ("+mo+" Mo)."})};
 $("#bord").onchange=()=>{try{localStorage.setItem("ppbord",$("#bord").value)}catch(e){}if(big)prepare(big)};
 try{$("#bord").value=localStorage.getItem("ppbord")||"blanc"}catch(e){}
 const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -301,15 +317,34 @@ $("#dir").onclick=()=>choisir().catch(()=>{});
 $("#exp3").onclick=async()=>{
  const m=$("#fmsg");
  try{
+  const f=await getSourceFile();
+  if(!f){m.textContent="Choisis d’abord la photo.";return}
   const direct=!mobile&&window.showDirectoryPicker;
-  if(direct){if(!dossier)await choisir();if(await dossier.requestPermission({mode:"readwrite"})!=="granted")return m.textContent="Accès au dossier refusé."}
-  m.textContent="Préparation…";
-  if(!ready||!big){const f=big||(editId&&await getImg(editId));if(!f)return m.textContent="Choisis d’abord la photo.";big=f;prepare(f)}
-  const files=await ready;
-  if(direct){for(const f of files){const w=await(await dossier.getFileHandle(f.name,{create:true})).createWritable();await w.write(f);await w.close()}m.textContent="3 fichiers enregistrés dans « "+dossier.name+" »."}
-  else if(mobile&&navigator.canShare&&navigator.canShare({files})){await navigator.share({files});m.textContent="Fichiers partagés."}
-  else{files.forEach(f=>dl(f.name,f,f.type));m.textContent="3 fichiers téléchargés."}
- }catch(e){if(e.name!=="AbortError")m.textContent="Échec : "+e.message+". Réessaie."}};
+  if(direct){
+   if(!dossier)await choisir();
+   if(await dossier.requestPermission({mode:"readwrite"})!=="granted"){m.textContent="Accès au dossier refusé.";return}
+  }
+  m.textContent="Préparation des 3 fichiers…";
+  const files=await build3Files(f);
+  if(direct){
+   for(const file of files){
+    const w=await(await dossier.getFileHandle(file.name,{create:true})).createWritable();
+    await w.write(file);await w.close()
+   }
+   m.textContent="3 fichiers enregistrés dans « "+dossier.name+" ».";
+   return
+  }
+  if(navigator.share&&(!navigator.canShare||navigator.canShare({files}))){
+   await navigator.share({files,title:$("#titre").value||$("#sub").value||"Photo nature"});
+   m.textContent="Fichiers envoyés vers le menu de partage (choisis Proton Drive).";
+   return
+  }
+  files.forEach(file=>dl(file.name,file,file.type));
+  m.textContent="Partage indisponible : 3 fichiers téléchargés en local.";
+ }catch(e){
+  if(e.name==="AbortError")m.textContent="Partage annulé.";
+  else m.textContent="Échec : "+e.message+". Réessaie."
+ }};
 function keep(){
  const nets=[...document.querySelectorAll("#nets input:checked")].map(c=>c.value);
  const old=data.posts.find(x=>x.id===editId)||{};
