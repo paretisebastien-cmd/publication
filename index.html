@@ -88,7 +88,7 @@ textarea{min-height:80px}
 <label for="st">Statut</label><select id="st"><option>idée</option><option>prête</option><option>publiée</option></select>
 <label for="ph">Photo en pleine résolution (JPEG conseillé)</label><input id="ph" type="file" accept="image/jpeg,image/png,image/webp"><img id="prev" alt="" hidden>
 <label for="bord">Marges Instagram (seulement si le format l’exige)</label><select id="bord"><option value="blanc">Blanches</option><option value="noir">Noires</option><option value="flou">Fond flou</option></select>
-<div class="acts"><button id="exp3" class="main">Enregistrer les 3 fichiers</button><button id="dir">Choisir le dossier</button><button id="share">Partager vers Proton</button></div><small id="fmsg" role="status"></small>
+<div class="acts"><button id="exp3" class="main">Enregistrer les 3 fichiers + texte</button><button id="dir">Choisir le dossier</button><button id="share">Partager vers Proton</button></div><small id="fmsg" role="status"></small>
 <details id="bufD"><summary>Connexion à Buffer</summary>
 <label for="bkey">Clé API Buffer</label><input id="bkey" type="password" autocomplete="off">
 <small>Dans Buffer : Settings, API. Cochez assets:write et assets:read. La clé reste sur cet appareil.</small></details>
@@ -279,8 +279,49 @@ async function getSourceFile(){
  const f=await getImg(editId);
  if(f)big=f;
  return f}
+function slugName(raw,fallback){
+ const s=String(raw||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,60);
+ return s||fallback}
+function buildTextSummary(base){
+ const titre=$("#titre").value.trim();
+ const sub=$("#sub").value.trim();
+ const esp=$("#esp").value.trim();
+ const genre=$("#genre").value.trim();
+ const sgrp=$("#sgrp").value.trim();
+ const date=$("#d").value.trim();
+ const hr=$("#hr").value.trim();
+ const nets=[...document.querySelectorAll("#nets input:checked")].map(c=>c.value).join(", ");
+ const cap=$("#cap").value.trim();
+ const tI=$("#tI").value.trim();
+ const tF=$("#tF").value.trim();
+ const tFl=$("#tFl").value.trim();
+ const alt=$("#alt").value.trim();
+ const tagsIG=$("#tagsIG").value.trim();
+ const lines=[
+  `Titre : ${titre||sub||base}`,
+  sub?`Sujet / lieu : ${sub}`:"",
+  (genre||sgrp||esp)?`Classification : ${[genre,sgrp,esp].filter(Boolean).join(" / ")}`:"",
+  (date||hr)?`Planification : ${[date,hr].filter(Boolean).join(" ")}`:"",
+  nets?`Réseaux : ${nets}`:"",
+  "",
+  "=== INSTAGRAM ===",
+  tI||cap||"(aucun texte)",
+  tagsIG?`Hashtags : ${tagsIG}`:"",
+  "",
+  "=== FACEBOOK ===",
+  tF||cap||"(aucun texte)",
+  "",
+  "=== FLICKR ===",
+  tFl||cap||"(aucun texte)",
+  "",
+  "=== TEXTE ALTERNATIF (ALT) ===",
+  alt||"(aucun texte)"
+ ].filter((x,i,a)=>!(x===""&&a[i-1]===""));
+ return new File([lines.join("\r\n")],`${base}_textes.txt`,{type:"text/plain;charset=utf-8"})}
 async function build3Files(f){
- const base=(f.name||"photo.jpg").replace(/\.[^.]+$/,"");
+ const fallback=(f.name||"photo.jpg").replace(/\.[^.]+$/,"");
+ const chosen=$("#titre").value.trim()||$("#sub").value.trim()||fallback;
+ const base=slugName(chosen,fallback);
  const rawType=(f.type||"").toLowerCase();
  const mime=rawType==="image/png"?"image/png":rawType==="image/webp"?"image/webp":"image/jpeg";
  const ext=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
@@ -288,14 +329,15 @@ async function build3Files(f){
  return[
   new File([igBlob],`${base}_instagram.jpg`,{type:"image/jpeg"}),
   new File([fbBlob],`${base}_facebook.jpg`,{type:"image/jpeg"}),
-  new File([f],`${base}_flickr.${ext}`,{type:mime})
+  new File([f],`${base}_flickr.${ext}`,{type:mime}),
+  buildTextSummary(base)
  ]}
 async function shareFiles(files,m){
  const mo=(files.reduce((t,f)=>t+f.size,0)/1e6).toFixed(1);
  const title=$("#titre").value||$("#sub").value||"Photo nature";
  if(!navigator.share){
   files.forEach(file=>dl(file.name,file,file.type));
-  m.textContent=`Partage indisponible : 3 fichiers téléchargés en local (${mo} Mo).`;
+  m.textContent=`Partage indisponible : 4 fichiers téléchargés en local (${mo} Mo).`;
   return;
  }
  const canAll=!navigator.canShare||navigator.canShare({files});
@@ -330,7 +372,7 @@ async function shareFiles(files,m){
  }else if(shared.length){
   m.textContent=`${shared.length} fichier(s) partagé(s) vers Proton Drive (${mo} Mo).`;
  }else{
-  m.textContent=`Partage refusé par le navigateur (${mo} Mo) : 3 fichiers téléchargés en local.`;
+  m.textContent=`Partage refusé par le navigateur (${mo} Mo) : 4 fichiers téléchargés en local.`;
  }
 }
 let ready=null;
@@ -343,7 +385,7 @@ $("#share").onclick=async()=>{
  try{
   const f=await getSourceFile();
   if(!f){m.textContent="Choisis d’abord la photo.";return}
-  m.textContent="Préparation des 3 fichiers…";
+  m.textContent="Préparation des 3 photos + texte…";
   const files=await build3Files(f);
   await shareFiles(files,m);
  }catch(e){
@@ -369,14 +411,14 @@ $("#exp3").onclick=async()=>{
    if(!dossier)await choisir();
    if(await dossier.requestPermission({mode:"readwrite"})!=="granted"){m.textContent="Accès au dossier refusé.";return}
   }
-  m.textContent="Préparation des 3 fichiers…";
+  m.textContent="Préparation des 3 photos + texte…";
   const files=await build3Files(f);
   if(direct){
    for(const file of files){
     const w=await(await dossier.getFileHandle(file.name,{create:true})).createWritable();
     await w.write(file);await w.close()
    }
-   m.textContent="3 fichiers enregistrés dans « "+dossier.name+" ».";
+   m.textContent="4 fichiers enregistrés dans « "+dossier.name+" ».";
    return
   }
   await shareFiles(files,m);
