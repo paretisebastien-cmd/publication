@@ -1,6 +1,6 @@
-const C="planning-photo-v14",F=["./","index.html","manifest.json"];
+const C="planning-photo-v15",F=["./","index.html","manifest.json"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
-self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
+self.addEventListener("activate",e=>{e.waitUntil(self.clients.claim())});
 self.addEventListener("fetch",e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=="GET"||u.origin!==location.origin)return;
