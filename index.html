@@ -321,7 +321,9 @@ function buildTextSummary(base){
 async function build3Files(f){
  const fallback=(f.name||"photo.jpg").replace(/\.[^.]+$/,"");
  const chosen=$("#titre").value.trim()||$("#sub").value.trim()||fallback;
- const base=slugName(chosen,fallback);
+ const slug=slugName(chosen,fallback);
+ const datePart=($("#d").value||ymd(new Date())).replace(/[^0-9-]/g,"");
+ const base=`${datePart}_${slug}`;
  const rawType=(f.type||"").toLowerCase();
  const mime=rawType==="image/png"?"image/png":rawType==="image/webp"?"image/webp":"image/jpeg";
  const ext=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
