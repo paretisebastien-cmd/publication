@@ -88,7 +88,7 @@ textarea{min-height:80px}
 <label for="st">Statut</label><select id="st"><option>idée</option><option>prête</option><option>publiée</option></select>
 <label for="ph">Photo en pleine résolution (JPEG conseillé)</label><input id="ph" type="file" accept="image/jpeg,image/png,image/webp"><img id="prev" alt="" hidden>
 <label for="bord">Marges Instagram (seulement si le format l’exige)</label><select id="bord"><option value="blanc">Blanches</option><option value="noir">Noires</option><option value="flou">Fond flou</option></select>
-<div class="acts"><button id="exp3" class="main">Enregistrer les 3 fichiers</button><button id="dir">Choisir le dossier</button></div><small id="fmsg" role="status"></small>
+<div class="acts"><button id="exp3" class="main">Enregistrer les 3 fichiers</button><button id="dir">Choisir le dossier</button><button id="share">Partager vers Proton</button></div><small id="fmsg" role="status"></small>
 <details id="bufD"><summary>Connexion à Buffer</summary>
 <label for="bkey">Clé API Buffer</label><input id="bkey" type="password" autocomplete="off">
 <small>Dans Buffer : Settings, API. Cochez assets:write et assets:read. La clé reste sur cet appareil.</small></details>
@@ -278,6 +278,18 @@ function prepare(f){
  const nom=((f.name||"photo.jpg").replace(/\.[^.]+$/,"")),ext={"image/png":"png","image/webp":"webp"}[f.type]||"jpg";
  ready=(async()=>[new File([await version(f,"I")],nom+"_instagram.jpg",{type:"image/jpeg"}),new File([await version(f,"F")],nom+"_facebook.jpg",{type:"image/jpeg"}),new File([f],nom+"_flickr."+ext,{type:f.type})])();
  ready.catch(()=>{});return ready}
+let prets=null;
+$("#share").onclick=async()=>{
+ const m=$("#fmsg"),r=ready;
+ if(!navigator.share||!navigator.canShare)return m.textContent="Partage indisponible : ouvre l’outil en https dans Chrome.";
+ if(!r||!prets||prets.r!==r){
+  const f=big||(editId&&await getImg(editId));if(!f)return m.textContent="Choisis d’abord la photo.";
+  big=f;m.textContent="Préparation…";const n=ready||prepare(f);
+  try{prets={r:n,files:await n};m.textContent="Fichiers prêts : appuie de nouveau sur « Partager vers Proton »."}catch(e){m.textContent="Échec de la préparation : "+e.message}
+  return}
+ const files=prets.files,mo=(files.reduce((t,f)=>t+f.size,0)/1e6).toFixed(1);
+ if(!navigator.canShare({files}))return m.textContent="Ce navigateur refuse de partager ces fichiers ("+mo+" Mo).";
+ navigator.share({files}).then(()=>m.textContent="Fichiers transmis.",e=>{if(e.name!=="AbortError")m.textContent="Partage refusé : "+e.name+", "+e.message+" ("+mo+" Mo)."})};
 $("#bord").onchange=()=>{try{localStorage.setItem("ppbord",$("#bord").value)}catch(e){}if(big)prepare(big)};
 try{$("#bord").value=localStorage.getItem("ppbord")||"blanc"}catch(e){}
 const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
