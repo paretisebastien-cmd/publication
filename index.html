@@ -337,43 +337,44 @@ async function shareFiles(files,m){
  const title=$("#titre").value||$("#sub").value||"Photo nature";
  if(!navigator.share){
   files.forEach(file=>dl(file.name,file,file.type));
-  m.textContent=`Partage indisponible : 4 fichiers téléchargés en local (${mo} Mo).`;
+  m.textContent=`Partage indisponible : ${files.length} fichiers téléchargés en local (${mo} Mo).`;
   return;
  }
- const canAll=!navigator.canShare||navigator.canShare({files});
- if(canAll){
+ const txtFile=files.find(f=>f.type.startsWith("text/"));
+ const imgFiles=files.filter(f=>!f.type.startsWith("text/"));
+
+ const canImgs=!navigator.canShare||navigator.canShare({files:imgFiles});
+ if(imgFiles.length&&canImgs){
   try{
-   await navigator.share({files,title});
-   m.textContent=`Fichiers envoyés vers le menu de partage (${mo} Mo) : choisis Proton Drive.`;
-   return;
-  }catch(e){
-   if(e.name==="AbortError")throw e;
-  }
- }
- const shared=[],skipped=[];
- for(const file of files){
-  const canOne=!navigator.canShare||navigator.canShare({files:[file]});
-  if(!canOne){skipped.push(file);continue}
-  try{
-   await navigator.share({files:[file],title});
-   shared.push(file);
+   await navigator.share({files:imgFiles,title});
   }catch(e){
    if(e.name==="AbortError"){
-    if(!shared.length)throw e;
-    skipped.push(file);
-   }else{
-    skipped.push(file);
+    imgFiles.forEach(file=>dl(file.name,file,file.type));
+    if(txtFile)dl(txtFile.name,txtFile,txtFile.type);
+    m.textContent=`Partage annulé : fichiers téléchargés en local (${mo} Mo).`;
+    return;
    }
+   imgFiles.forEach(file=>dl(file.name,file,file.type));
+  }
+ }else{
+  imgFiles.forEach(file=>dl(file.name,file,file.type));
+ }
+
+ if(txtFile){
+  const canTxt=!navigator.canShare||navigator.canShare({files:[txtFile]});
+  if(canTxt){
+   try{
+    await navigator.share({files:[txtFile],title});
+    m.textContent=`Photos envoyées vers Proton Drive + texte partagé (${mo} Mo).`;
+    return;
+   }catch(e){
+    dl(txtFile.name,txtFile,txtFile.type);
+   }
+  }else{
+   dl(txtFile.name,txtFile,txtFile.type);
   }
  }
- skipped.forEach(file=>dl(file.name,file,file.type));
- if(shared.length&&skipped.length){
-  m.textContent=`Partage en 2 temps (${mo} Mo) : ${shared.length} partagé(s) vers Proton Drive, ${skipped.length} téléchargé(s) en local.`;
- }else if(shared.length){
-  m.textContent=`${shared.length} fichier(s) partagé(s) vers Proton Drive (${mo} Mo).`;
- }else{
-  m.textContent=`Partage refusé par le navigateur (${mo} Mo) : 4 fichiers téléchargés en local.`;
- }
+ m.textContent=`Photos envoyées vers le partage ; texte enregistré en local (${mo} Mo).`;
 }
 let ready=null;
 function prepare(f){
