@@ -88,7 +88,7 @@ textarea{min-height:80px}
 <label for="st">Statut</label><select id="st"><option>idée</option><option>prête</option><option>publiée</option></select>
 <label for="ph">Photo en pleine résolution (JPEG conseillé)</label><input id="ph" type="file" accept="image/jpeg,image/png,image/webp"><img id="prev" alt="" hidden>
 <label for="bord">Marges Instagram (seulement si le format l’exige)</label><select id="bord"><option value="blanc">Blanches</option><option value="noir">Noires</option><option value="flou">Fond flou</option></select>
-<div class="acts"><button id="exp3" class="main">Enregistrer les 3 photos</button><button id="dir">Choisir le dossier</button><button id="share">Partager les 3 photos</button><button type="button" id="shareTxt">Partager le texte (.txt)</button></div><small id="fmsg" role="status"></small>
+<div class="acts"><button id="exp3" class="main">Enregistrer les 3 photos</button><button id="dir">Choisir le dossier</button><button id="share">Partager les 3 photos</button><button type="button" id="shareTxt">Partager le texte (.txt)</button></div><div class="acts"><button type="button" id="shareI">Partager Insta</button><button type="button" id="shareF">Partager Facebook</button><button type="button" id="shareFl">Partager Flickr</button></div><small id="fmsg" role="status"></small>
 <div class="acts"><button id="sv" class="main">Enregistrer</button><button id="cp">Copier légende + hashtags</button><button id="del">Supprimer</button><button id="cl">Fermer</button></div>
 </dialog>
 <script>
@@ -411,6 +411,68 @@ $("#shareTxt").onclick=async()=>{
  dl(txtFile.name,txtFile,txtFile.type);
  m.textContent=`${txtFile.name} téléchargé en local.`;
 };
+function netText(net){
+ const cap=$("#cap").value.trim();
+ const tagsIG=$("#tagsIG").value.trim();
+ if(net==="I"){const t=$("#tI").value.trim()||cap;return tagsIG?(t?t+"\n\n"+tagsIG:tagsIG):t}
+ if(net==="F")return $("#tF").value.trim()||cap;
+ return $("#tFl").value.trim()||cap;
+}
+async function shareForNet(net,label){
+ const m=$("#fmsg");
+ try{
+  const f=await getSourceFile();
+  if(!f){m.textContent="Choisis d’abord la photo.";return}
+  m.textContent=`Préparation de la version ${label}…`;
+  const base=currentBaseName();
+  const rawType=(f.type||"").toLowerCase();
+  const mime=rawType==="image/png"?"image/png":rawType==="image/webp"?"image/webp":"image/jpeg";
+  const ext=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
+  let file;
+  if(net==="I"){
+   const b=await version(f,"I");
+   file=new File([b],`${base}_instagram.jpg`,{type:"image/jpeg"});
+  }else if(net==="F"){
+   const b=await version(f,"F");
+   file=new File([b],`${base}_facebook.jpg`,{type:"image/jpeg"});
+  }else{
+   file=new File([f],`${base}_flickr.${ext}`,{type:mime});
+  }
+  const text=netText(net);
+  if(text&&navigator.clipboard&&navigator.clipboard.writeText){
+   try{await navigator.clipboard.writeText(text)}catch(e){}
+  }
+  const direct=!mobile&&window.showDirectoryPicker;
+  if(direct){
+   try{
+    if(!dossier)await choisir();
+    if(await dossier.requestPermission({mode:"readwrite"})!=="granted"){m.textContent="Accès au dossier refusé.";return}
+    const w=await(await dossier.getFileHandle(file.name,{create:true})).createWritable();
+    await w.write(file);await w.close();
+    m.textContent=`${file.name} enregistré dans « ${dossier.name} »${text?" (texte copié).":"."}`;
+    return;
+   }catch(e){}
+  }
+  const title=$("#titre").value||$("#sub").value||label;
+  if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+   try{
+    await navigator.share({files:[file],title});
+    m.textContent=`${file.name} envoyé vers le partage ${label}${text?" (texte copié).":"."}`;
+    return;
+   }catch(e){
+    if(e.name==="AbortError"){m.textContent=`Partage ${label} annulé.`;return}
+   }
+  }
+  dl(file.name,file,file.type);
+  m.textContent=`${file.name} téléchargé en local${text?" (texte copié).":"."}`;
+ }catch(e){
+  if(e.name==="AbortError")m.textContent=`Partage ${label} annulé.`;
+  else m.textContent="Échec : "+e.message+". Réessaie.";
+ }
+}
+$("#shareI").onclick=()=>shareForNet("I","Instagram");
+$("#shareF").onclick=()=>shareForNet("F","Facebook");
+$("#shareFl").onclick=()=>shareForNet("Fl","Flickr");
 $("#share").onclick=async()=>{
  const m=$("#fmsg");
  try{
