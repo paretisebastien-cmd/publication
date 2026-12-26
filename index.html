@@ -292,26 +292,46 @@ async function build3Files(f){
  ]}
 async function shareFiles(files,m){
  const mo=(files.reduce((t,f)=>t+f.size,0)/1e6).toFixed(1);
+ const title=$("#titre").value||$("#sub").value||"Photo nature";
  if(!navigator.share){
   files.forEach(file=>dl(file.name,file,file.type));
   m.textContent=`Partage indisponible : 3 fichiers téléchargés en local (${mo} Mo).`;
   return;
  }
- if(navigator.canShare&&!navigator.canShare({files})){
-  const okOnes=files.filter(file=>navigator.canShare({files:[file]}));
-  if(okOnes.length&&okOnes.length<files.length){
-   await navigator.share({files:okOnes,title:$("#titre").value||$("#sub").value||"Photo nature"});
-   const skipped=files.filter(file=>!okOnes.includes(file));
-   skipped.forEach(file=>dl(file.name,file,file.type));
-   m.textContent=`Lot refusé (${mo} Mo) : ${okOnes.length} partagés, ${skipped.length} téléchargé(s) en local.`;
+ const canAll=!navigator.canShare||navigator.canShare({files});
+ if(canAll){
+  try{
+   await navigator.share({files,title});
+   m.textContent=`Fichiers envoyés vers le menu de partage (${mo} Mo) : choisis Proton Drive.`;
    return;
+  }catch(e){
+   if(e.name==="AbortError")throw e;
   }
-  files.forEach(file=>dl(file.name,file,file.type));
-  m.textContent=`Partage refusé par le navigateur (${mo} Mo) : 3 fichiers téléchargés en local.`;
-  return;
  }
- await navigator.share({files,title:$("#titre").value||$("#sub").value||"Photo nature"});
- m.textContent=`Fichiers envoyés vers le menu de partage (${mo} Mo) : choisis Proton Drive.`;
+ const shared=[],skipped=[];
+ for(const file of files){
+  const canOne=!navigator.canShare||navigator.canShare({files:[file]});
+  if(!canOne){skipped.push(file);continue}
+  try{
+   await navigator.share({files:[file],title});
+   shared.push(file);
+  }catch(e){
+   if(e.name==="AbortError"){
+    if(!shared.length)throw e;
+    skipped.push(file);
+   }else{
+    skipped.push(file);
+   }
+  }
+ }
+ skipped.forEach(file=>dl(file.name,file,file.type));
+ if(shared.length&&skipped.length){
+  m.textContent=`Partage en 2 temps (${mo} Mo) : ${shared.length} partagé(s) vers Proton Drive, ${skipped.length} téléchargé(s) en local.`;
+ }else if(shared.length){
+  m.textContent=`${shared.length} fichier(s) partagé(s) vers Proton Drive (${mo} Mo).`;
+ }else{
+  m.textContent=`Partage refusé par le navigateur (${mo} Mo) : 3 fichiers téléchargés en local.`;
+ }
 }
 let ready=null;
 function prepare(f){
