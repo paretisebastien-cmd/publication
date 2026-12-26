@@ -337,46 +337,39 @@ async function build3Files(f){
 async function shareFiles(files,m){
  const mo=(files.reduce((t,f)=>t+f.size,0)/1e6).toFixed(1);
  const title=$("#titre").value||$("#sub").value||"Photo nature";
+ const txtFile=files.find(f=>f.type.startsWith("text/")||/\.txt$/i.test(f.name));
+ const imgFiles=files.filter(f=>f!==txtFile);
+ const saveTxt=()=>{if(txtFile)dl(txtFile.name,txtFile,txtFile.type||"text/plain;charset=utf-8")};
  if(!navigator.share){
   files.forEach(file=>dl(file.name,file,file.type));
   m.textContent=`Partage indisponible : ${files.length} fichiers téléchargés en local (${mo} Mo).`;
   return;
  }
- const txtFile=files.find(f=>f.type.startsWith("text/"));
- const imgFiles=files.filter(f=>!f.type.startsWith("text/"));
-
  const canImgs=!navigator.canShare||navigator.canShare({files:imgFiles});
  if(imgFiles.length&&canImgs){
   try{
    await navigator.share({files:imgFiles,title});
   }catch(e){
-   if(e.name==="AbortError"){
-    imgFiles.forEach(file=>dl(file.name,file,file.type));
-    if(txtFile)dl(txtFile.name,txtFile,txtFile.type);
-    m.textContent=`Partage annulé : fichiers téléchargés en local (${mo} Mo).`;
-    return;
-   }
    imgFiles.forEach(file=>dl(file.name,file,file.type));
+   saveTxt();
+   m.textContent=e.name==="AbortError"?`Partage annulé : ${files.length} fichiers téléchargés en local (${mo} Mo).`:`Partage photos impossible : ${files.length} fichiers téléchargés en local (${mo} Mo).`;
+   return;
   }
  }else{
   imgFiles.forEach(file=>dl(file.name,file,file.type));
  }
-
- if(txtFile){
-  const canTxt=!navigator.canShare||navigator.canShare({files:[txtFile]});
-  if(canTxt){
-   try{
-    await navigator.share({files:[txtFile],title});
-    m.textContent=`Photos envoyées vers Proton Drive + texte partagé (${mo} Mo).`;
-    return;
-   }catch(e){
-    dl(txtFile.name,txtFile,txtFile.type);
-   }
-  }else{
-   dl(txtFile.name,txtFile,txtFile.type);
-  }
+ if(!txtFile){m.textContent=`Photos envoyées vers le partage (${mo} Mo).`;return}
+ await sleep(350);
+ const canTxt=!navigator.canShare||navigator.canShare({files:[txtFile]});
+ if(canTxt){
+  try{
+   await navigator.share({files:[txtFile],title});
+   m.textContent=`Photos envoyées vers Proton Drive + texte partagé (${mo} Mo).`;
+   return;
+  }catch(e){}
  }
- m.textContent=`Photos envoyées vers le partage ; texte enregistré en local (${mo} Mo).`;
+ saveTxt();
+ m.textContent=`Photos envoyées vers le partage ; ${txtFile.name} téléchargé en local (${mo} Mo).`;
 }
 let ready=null;
 function prepare(f){
