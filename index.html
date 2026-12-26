@@ -281,7 +281,8 @@ async function getSourceFile(){
  return f}
 async function build3Files(f){
  const base=(f.name||"photo.jpg").replace(/\.[^.]+$/,"");
- const mime=f.type||"image/jpeg";
+ const rawType=(f.type||"").toLowerCase();
+ const mime=rawType==="image/png"?"image/png":rawType==="image/webp"?"image/webp":"image/jpeg";
  const ext=mime==="image/png"?"png":mime==="image/webp"?"webp":"jpg";
  const[igBlob,fbBlob]=await Promise.all([version(f,"I"),version(f,"F")]);
  return[
@@ -289,23 +290,47 @@ async function build3Files(f){
   new File([fbBlob],`${base}_facebook.jpg`,{type:"image/jpeg"}),
   new File([f],`${base}_flickr.${ext}`,{type:mime})
  ]}
+async function shareFiles(files,m){
+ const mo=(files.reduce((t,f)=>t+f.size,0)/1e6).toFixed(1);
+ if(!navigator.share){
+  files.forEach(file=>dl(file.name,file,file.type));
+  m.textContent=`Partage indisponible : 3 fichiers téléchargés en local (${mo} Mo).`;
+  return;
+ }
+ if(navigator.canShare&&!navigator.canShare({files})){
+  const okOnes=files.filter(file=>navigator.canShare({files:[file]}));
+  if(okOnes.length&&okOnes.length<files.length){
+   await navigator.share({files:okOnes,title:$("#titre").value||$("#sub").value||"Photo nature"});
+   const skipped=files.filter(file=>!okOnes.includes(file));
+   skipped.forEach(file=>dl(file.name,file,file.type));
+   m.textContent=`Lot refusé (${mo} Mo) : ${okOnes.length} partagés, ${skipped.length} téléchargé(s) en local.`;
+   return;
+  }
+  files.forEach(file=>dl(file.name,file,file.type));
+  m.textContent=`Partage refusé par le navigateur (${mo} Mo) : 3 fichiers téléchargés en local.`;
+  return;
+ }
+ await navigator.share({files,title:$("#titre").value||$("#sub").value||"Photo nature"});
+ m.textContent=`Fichiers envoyés vers le menu de partage (${mo} Mo) : choisis Proton Drive.`;
+}
 let ready=null;
 function prepare(f){
  ready=build3Files(f);
  ready.catch(()=>{});
  return ready}
-let prets=null;
 $("#share").onclick=async()=>{
- const m=$("#fmsg"),r=ready;
- if(!navigator.share||!navigator.canShare)return m.textContent="Partage indisponible : ouvre l’outil en https dans Chrome.";
- if(!r||!prets||prets.r!==r){
-  const f=await getSourceFile();if(!f)return m.textContent="Choisis d’abord la photo.";
-  m.textContent="Préparation…";const n=ready||prepare(f);
-  try{prets={r:n,files:await n};m.textContent="Fichiers prêts : appuie de nouveau sur « Partager vers Proton »."}catch(e){m.textContent="Échec de la préparation : "+e.message}
-  return}
- const files=prets.files,mo=(files.reduce((t,f)=>t+f.size,0)/1e6).toFixed(1);
- if(!navigator.canShare({files}))return m.textContent="Ce navigateur refuse de partager ces fichiers ("+mo+" Mo).";
- navigator.share({files,title:$("#titre").value||$("#sub").value||"Photo nature"}).then(()=>m.textContent="Fichiers transmis.",e=>{if(e.name!=="AbortError")m.textContent="Partage refusé : "+e.name+", "+e.message+" ("+mo+" Mo)."})};
+ const m=$("#fmsg");
+ try{
+  const f=await getSourceFile();
+  if(!f){m.textContent="Choisis d’abord la photo.";return}
+  m.textContent="Préparation des 3 fichiers…";
+  const files=await build3Files(f);
+  await shareFiles(files,m);
+ }catch(e){
+  if(e.name==="AbortError")m.textContent="Partage annulé.";
+  else m.textContent="Échec : "+e.message+". Réessaie.";
+ }
+};
 $("#bord").onchange=()=>{try{localStorage.setItem("ppbord",$("#bord").value)}catch(e){}if(big)prepare(big)};
 try{$("#bord").value=localStorage.getItem("ppbord")||"blanc"}catch(e){}
 const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -334,13 +359,8 @@ $("#exp3").onclick=async()=>{
    m.textContent="3 fichiers enregistrés dans « "+dossier.name+" ».";
    return
   }
-  if(navigator.share&&(!navigator.canShare||navigator.canShare({files}))){
-   await navigator.share({files,title:$("#titre").value||$("#sub").value||"Photo nature"});
-   m.textContent="Fichiers envoyés vers le menu de partage (choisis Proton Drive).";
-   return
-  }
-  files.forEach(file=>dl(file.name,file,file.type));
-  m.textContent="Partage indisponible : 3 fichiers téléchargés en local.";
+  await shareFiles(files,m);
+  return;
  }catch(e){
   if(e.name==="AbortError")m.textContent="Partage annulé.";
   else m.textContent="Échec : "+e.message+". Réessaie."
