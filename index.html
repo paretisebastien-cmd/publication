@@ -391,13 +391,21 @@ $("#shareTxt").onclick=async()=>{
    return;
   }catch(e){}
  }
- if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[txtFile]}))){
-  try{
-   await navigator.share({files:[txtFile],title});
-   m.textContent=`${txtFile.name} envoyé vers le partage.`;
-   return;
-  }catch(e){
-   if(e.name==="AbortError"){m.textContent="Partage du texte annulé.";return}
+ if(navigator.share){
+  const shareCandidates=[
+   new File([txtFile],txtFile.name,{type:"text/plain"}),
+   new File([txtFile],txtFile.name,{type:"application/octet-stream"}),
+   txtFile
+  ];
+  for(const candidate of shareCandidates){
+   if(navigator.canShare&&!navigator.canShare({files:[candidate]}))continue;
+   try{
+    await navigator.share({files:[candidate],title});
+    m.textContent=`${txtFile.name} envoyé vers le partage.`;
+    return;
+   }catch(e){
+    if(e.name==="AbortError"){m.textContent="Partage du texte annulé.";return}
+   }
   }
  }
  dl(txtFile.name,txtFile,txtFile.type);
